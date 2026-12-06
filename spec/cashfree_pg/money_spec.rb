@@ -45,11 +45,22 @@ RSpec.describe CashfreePg::Money do
       expect(JSON.generate(payload)).to include('"order_amount":10.10')
     end
 
+    it "preserves nil amounts and formats zero and negative amounts" do
+      payload = described_class.normalize({ order_amount: nil, refund_amount: 0, discount_amount: "-10.5" })
+
+      expect(payload[:order_amount]).to be_nil
+      expect(JSON.generate(payload)).to eq('{"order_amount":null,"refund_amount":0.00,"discount_amount":-10.50}')
+    end
+
     it "rejects values that are not amounts" do
       expect { described_class.normalize({ order_amount: "abc" }) }
         .to raise_error(ArgumentError, /not a number/)
       expect { described_class.normalize({ order_amount: "Infinity" }) }
         .to raise_error(ArgumentError, /not a number/)
+      expect { described_class.normalize({ order_amount: Float::NAN }) }
+        .to output(/Float/).to_stderr.and raise_error(ArgumentError, /not a number/)
+      expect { described_class.normalize({ order_amount: Float::INFINITY }) }
+        .to output(/Float/).to_stderr.and raise_error(ArgumentError, /not a number/)
       expect { described_class.normalize({ order_amount: Object.new }) }
         .to raise_error(ArgumentError, /String, Integer, or BigDecimal/)
     end

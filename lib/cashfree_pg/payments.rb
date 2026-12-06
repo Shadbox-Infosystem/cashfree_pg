@@ -48,12 +48,11 @@ module CashfreePg
     #   client.payments.upi(order, channel: :intent)
     #   client.payments.upi(order, channel: :collect, upi_id: "testsuccess@gocash")
     def upi(order, channel:, upi_id: nil, **options)
-      cashfree_channel = CHANNELS[channel.to_sym]
-      raise ArgumentError, "channel must be one of #{CHANNELS.keys.join(", ")}" unless cashfree_channel
+      cashfree_channel = resolve_channel(channel)
       raise ArgumentError, "collect requires upi_id" if cashfree_channel == "collect" && upi_id.nil?
 
       check_vpa!(upi_id) if upi_id
-      upi = { channel: cashfree_channel, upi_id: upi_id }.compact.merge(options)
+      upi = options.merge({ channel: cashfree_channel, upi_id: upi_id }.compact)
       pay(session_id(order), upi)
     end
 
@@ -92,11 +91,23 @@ module CashfreePg
       )
     end
 
+    def resolve_channel(channel)
+      key = channel.to_sym if channel.respond_to?(:to_sym)
+      cashfree_channel = CHANNELS[key]
+      return cashfree_channel if cashfree_channel
+
+      raise ArgumentError, "channel must be one of #{CHANNELS.keys.join(", ")}"
+    end
+
     def session_id(order)
-      return order if order.is_a?(String) && !order.empty?
+      if order.is_a?(String)
+        raise ArgumentError, "payment_session_id is required" if order.strip.empty?
+
+        return order
+      end
 
       id = order["payment_session_id"] || order[:payment_session_id] if order.respond_to?(:[])
-      raise ArgumentError, "payment_session_id is required" if id.nil? || id.to_s.empty?
+      raise ArgumentError, "payment_session_id is required" if id.nil? || id.to_s.strip.empty?
 
       id
     end

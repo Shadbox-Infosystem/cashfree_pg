@@ -50,6 +50,14 @@ RSpec.describe CashfreePg::Payments do
     expect(upi_sent.dig("payment_method", "upi", "channel")).to eq("qrcode")
   end
 
+  it "maps pod_qr and accepts string channel names" do
+    stub_request(:post, sessions_url).to_return(status: 200, body: "{}")
+
+    client.payments.upi("session_test_abc", channel: "pod_qr")
+
+    expect(upi_sent.dig("payment_method", "upi", "channel")).to eq("podQrCode")
+  end
+
   it "sends a collect VPA and passes other UPI options through" do
     stub_request(:post, sessions_url).to_return(status: 200, body: "{}")
 
@@ -61,10 +69,12 @@ RSpec.describe CashfreePg::Payments do
 
   it "rejects a bad channel, a missing or malformed VPA, and a missing session" do
     expect { client.payments.upi(order, channel: :nope) }.to raise_error(ArgumentError, /channel/)
+    expect { client.payments.upi(order, channel: nil) }.to raise_error(ArgumentError, /channel/)
     expect { client.payments.upi(order, channel: :collect) }.to raise_error(ArgumentError, /upi_id/)
     expect { client.payments.upi(order, channel: :collect, upi_id: "not a vpa") }
       .to raise_error(ArgumentError, /name@bank/)
     expect { client.payments.upi({}, channel: :intent) }.to raise_error(ArgumentError, /payment_session_id/)
+    expect { client.payments.upi("  ", channel: :intent) }.to raise_error(ArgumentError, /payment_session_id/)
   end
 
   it "explains S2S when Order Pay returns 403" do
@@ -85,6 +95,17 @@ RSpec.describe CashfreePg::Payments do
 
     expect(a_request(:post, url).with do |req|
       req.body == '{"action":"CAPTURE","amount":10.10}' && headers_of(req)["x-idempotency-key"] == "cap_1"
+    end).to have_been_made.once
+  end
+
+  it "voids a pre-authorised payment without an amount" do
+    url = sandbox_url("/orders/order_123/authorization")
+    stub_request(:post, url).to_return(status: 200, body: "{}")
+
+    client.payments.authorize("order_123", action: :void, idempotency_key: "void_1")
+
+    expect(a_request(:post, url).with do |req|
+      req.body == '{"action":"VOID"}' && headers_of(req)["x-idempotency-key"] == "void_1"
     end).to have_been_made.once
   end
 

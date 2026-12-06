@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require "faraday"
+require "uri"
 require_relative "request"
 
 module CashfreePg
@@ -15,8 +16,13 @@ module CashfreePg
   #     environment: :sandbox
   #   )
   class Client
+    # Cashfree sandbox Payment Gateway base URL.
     SANDBOX_URL = "https://sandbox.cashfree.com/pg"
+
+    # Cashfree production Payment Gateway base URL.
     PRODUCTION_URL = "https://api.cashfree.com/pg"
+
+    # Default Cashfree API version sent in `x-api-version`.
     DEFAULT_API_VERSION = "2025-01-01"
 
     # @return [String]
@@ -49,7 +55,10 @@ module CashfreePg
       @environment = environment
       @api_version = required_string(api_version, "api_version")
       @base_url = resolve_base_url(base_url, allow_custom_base_url)
-      @connection = build_connection(open_timeout, read_timeout)
+      @public_headers = build_public_headers.freeze
+      @auth_headers = @public_headers.merge("x-client-id" => @client_id, "x-client-secret" => @client_secret).freeze
+      @connection = build_connection(positive_timeout(open_timeout, "open_timeout"),
+                                     positive_timeout(read_timeout, "read_timeout"))
     end
 
     # @param path [String] absolute path on the Cashfree host, such as `/orders`
@@ -109,6 +118,12 @@ module CashfreePg
       @payments ||= Payments.new(self)
     end
 
+    # @api private
+    # @return [Hash{String => String}]
+    def default_headers(skip_auth: false)
+      skip_auth ? @public_headers : @auth_headers
+    end
+
     # `pp` uses this too, so the secret stays hidden there as well.
     #
     # @return [String] client secret is always `[FILTERED]`
@@ -132,11 +147,36 @@ module CashfreePg
     end
 
     def resolve_base_url(custom, allowed)
-      return environment_url if custom.nil?
+      env_url = environment_url
+      return env_url if custom.nil?
       raise ArgumentError, "base_url is only allowed when allow_custom_base_url: true" unless allowed
-      raise ArgumentError, "base_url must use https" unless custom.start_with?("https://")
+      raise ArgumentError, "base_url must use https" unless valid_https_url?(custom)
 
       custom.chomp("/")
+    end
+
+    def valid_https_url?(value)
+      return false unless value.is_a?(String)
+
+      uri = URI.parse(value)
+      uri.is_a?(URI::HTTPS) && !uri.host.to_s.empty?
+    rescue URI::InvalidURIError
+      false
+    end
+
+    def positive_timeout(value, name)
+      return value if value.is_a?(Numeric) && value.finite? && value.positive?
+
+      raise ArgumentError, "#{name} must be a positive number"
+    end
+
+    def build_public_headers
+      {
+        "User-Agent" => "cashfree_pg/#{VERSION} ruby/#{RUBY_VERSION}",
+        "Accept" => "application/json",
+        "Content-Type" => "application/json",
+        "x-api-version" => @api_version
+      }
     end
 
     def environment_url

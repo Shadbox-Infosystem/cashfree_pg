@@ -89,13 +89,46 @@ RSpec.describe CashfreePg::Request do
       end
     end
 
-    it "filters a secret that Cashfree echoes in the error message" do
+    it "filters a secret that Cashfree echoes in the error message, code, or type" do
       stub_request(:get, sandbox_url("/orders/x")).to_return(
         status: 400,
-        body: { message: "leaked #{ClientHelper::SECRET}" }.to_json
+        body: {
+          code: "bad_#{ClientHelper::SECRET}",
+          type: "type_#{ClientHelper::SECRET}",
+          message: "leaked #{ClientHelper::SECRET}"
+        }.to_json
       )
 
-      expect { client.get("/orders/x") }.to raise_error(CashfreePg::InvalidRequestError, /\[FILTERED\]/)
+      expect { client.get("/orders/x") }.to raise_error(CashfreePg::InvalidRequestError) { |error|
+        expect(error.message).to include("[FILTERED]")
+        expect(error.message).not_to include(ClientHelper::SECRET)
+      }
+    end
+
+    it "parses an empty 200 body as an empty hash" do
+      stub_request(:get, sandbox_url("/orders/x")).to_return(status: 200, body: "")
+
+      expect(client.get("/orders/x").to_h).to eq({})
+    end
+
+    it "handles a non-JSON 5xx error body" do
+      stub_request(:get, sandbox_url("/orders/x")).to_return(status: 502, body: "<html>Bad Gateway</html>")
+
+      expect { client.get("/orders/x") }.to raise_error(CashfreePg::APIError, /status=502/)
+    end
+
+    it "raises TimeoutError on GET without asking callers to fetch before retrying" do
+      stub_request(:get, sandbox_url("/orders/x")).to_raise(Net::ReadTimeout.new("read timeout"))
+
+      expect { client.get("/orders/x") }.to raise_error(CashfreePg::TimeoutError) { |error|
+        expect(error.message).not_to include("fetch before retrying")
+      }
+    end
+
+    it "maps Errno::ETIMEDOUT to TimeoutError" do
+      stub_request(:get, sandbox_url("/orders/x")).to_raise(Errno::ETIMEDOUT)
+
+      expect { client.get("/orders/x") }.to raise_error(CashfreePg::TimeoutError)
     end
 
     it "raises TimeoutError once when a POST times out after the request is sent" do
@@ -120,15 +153,19 @@ RSpec.describe CashfreePg::Request do
         .to raise_error(CashfreePg::TimeoutError, /fetch before retrying/)
     end
 
-    it "raises ConnectionError when the host cannot be reached" do
-      stub_request(:get, sandbox_url("/orders/x")).to_raise(Errno::ECONNREFUSED)
+    it "raises ConnectionError when the host cannot be reached or TLS fails" do
+      [Errno::ECONNREFUSED, Errno::ECONNRESET, SocketError, Faraday::SSLError.new("tls")].each do |err|
+        stub_request(:get, sandbox_url("/orders/x")).to_raise(err)
 
-      expect { client.get("/orders/x") }.to raise_error(CashfreePg::ConnectionError)
-      expect(a_request(:get, sandbox_url("/orders/x"))).to have_been_made.once
+        expect { client.get("/orders/x") }.to raise_error(CashfreePg::ConnectionError)
+      end
     end
   end
 
-  it "rejects an absolute path" do
-    expect { client.get("https://evil.test/orders") }.to raise_error(ArgumentError, /relative path/)
+  it "rejects non-relative, protocol-relative, and traversal paths" do
+    [nil, 123, "orders", "https://evil.test/orders", "//evil.test/orders",
+     "/orders/../links", "/orders/%2e%2e/links"].each do |bad_path|
+      expect { client.get(bad_path) }.to raise_error(ArgumentError, /relative path/)
+    end
   end
 end

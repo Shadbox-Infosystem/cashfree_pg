@@ -34,6 +34,12 @@ RSpec.describe CashfreePg::Refunds do
     expect(listed.first["refund_amount"]).to eq(BigDecimal("10.10"))
   end
 
+  it "raises APIError when the refunds list is not an array" do
+    stub_request(:get, sandbox_url("/orders/order_123/refunds")).to_return(status: 200, body: "{}")
+
+    expect { client.refunds.list("order_123") }.to raise_error(CashfreePg::APIError, /not an array/)
+  end
+
   it "maps a duplicate refund id to ConflictError" do
     stub_request(:post, sandbox_url("/orders/order_123/refunds")).to_return(
       status: 409,

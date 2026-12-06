@@ -10,7 +10,7 @@ RSpec.describe CashfreePg::Webhook do
   end
 
   def signature_for(raw_body, stamp = timestamp, key = secret)
-    digest = OpenSSL::HMAC.digest("SHA256", key, "#{stamp}#{raw_body}")
+    digest = OpenSSL::HMAC.digest("SHA256", key.b, "#{stamp.b}#{raw_body.b}")
     [digest].pack("m0")
   end
 
@@ -60,6 +60,34 @@ RSpec.describe CashfreePg::Webhook do
     stamp = (Time.now.to_f * 1000).to_i.to_s
 
     expect(event_for(headers: headers_for(body, stamp: stamp), tolerance: 300).type).to eq("PAYMENT_SUCCESS_WEBHOOK")
+  end
+
+  it "handles binary-encoded UTF-8 bodies without an encoding error" do
+    utf8_body = '{"type":"PAYMENT_SUCCESS_WEBHOOK","event_time":"2025-01-15T11:16:10+05:30",' \
+                '"data":{"customer_name":"Rohan — ₹10"}}'.b
+    stamp = (+timestamp).force_encoding(Encoding::UTF_8)
+
+    event = event_for(utf8_body, headers: headers_for(utf8_body, stamp: stamp))
+
+    expect(event.type).to eq("PAYMENT_SUCCESS_WEBHOOK")
+  end
+
+  it "rejects non-numeric timestamps and out-of-window future timestamps when tolerance is set" do
+    expect { event_for(headers: headers_for(body, stamp: "not-a-number"), tolerance: 300) }
+      .to raise_error(CashfreePg::SignatureVerificationError, /window/)
+
+    future_ok = ((Time.now.to_f + 100) * 1000).to_i.to_s
+    future_far = ((Time.now.to_f + 600) * 1000).to_i.to_s
+    expect(event_for(headers: headers_for(body, stamp: future_ok), tolerance: 300).type)
+      .to eq("PAYMENT_SUCCESS_WEBHOOK")
+    expect { event_for(headers: headers_for(body, stamp: future_far), tolerance: 300) }
+      .to raise_error(CashfreePg::SignatureVerificationError, /window/)
+  end
+
+  it "rejects an invalid tolerance value" do
+    [-1, "300", Float::NAN, Float::INFINITY].each do |bad_tolerance|
+      expect { event_for(tolerance: bad_tolerance) }.to raise_error(ArgumentError, /tolerance/)
+    end
   end
 
   it "parses an unknown event type" do
