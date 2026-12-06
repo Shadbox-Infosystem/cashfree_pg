@@ -67,12 +67,23 @@ module CashfreePg
       raise SignatureVerificationError, "webhook body must be a string" unless @raw_body.is_a?(String)
       raise SignatureVerificationError, "webhook body is empty" if @raw_body.empty?
       raise SignatureVerificationError, "webhook headers are missing" unless @headers.respond_to?(:each)
+
+      check_tolerance!
+    end
+
+    def check_tolerance!
+      return if @tolerance.nil?
+      return if @tolerance.is_a?(Numeric) && @tolerance.finite? && @tolerance >= 0
+
+      raise ArgumentError, "tolerance must be a non-negative number"
     end
 
     def valid?(timestamp, signature)
-      digest = OpenSSL::HMAC.digest("SHA256", @secret.to_s, "#{timestamp}#{@raw_body}")
+      payload = "#{timestamp.to_s.b}#{@raw_body.b}"
+      digest = OpenSSL::HMAC.digest("SHA256", @secret.to_s.b, payload)
       expected = [digest].pack("m0")
-      signature.bytesize == expected.bytesize && OpenSSL.fixed_length_secure_compare(expected, signature)
+      sig = signature.b
+      sig.bytesize == expected.bytesize && OpenSSL.fixed_length_secure_compare(expected, sig)
     end
 
     def check_window!(timestamp)

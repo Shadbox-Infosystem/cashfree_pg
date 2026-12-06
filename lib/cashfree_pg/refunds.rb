@@ -32,7 +32,10 @@ module CashfreePg
     # @example
     #   client.refunds.list("order_123").to_h
     def list(order_id)
-      @client.get("#{order_path(order_id)}/refunds")
+      response = @client.get("#{order_path(order_id)}/refunds")
+      return response if response.to_h.is_a?(Array)
+
+      raise APIError.new("refunds list was not an array", status: response.status, request_id: response.request_id)
     end
   end
 end

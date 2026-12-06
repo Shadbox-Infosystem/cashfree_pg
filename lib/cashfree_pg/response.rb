@@ -41,7 +41,7 @@ module CashfreePg
     # @return [Object]
     def method_missing(name, *args)
       key = name.to_s
-      if args.empty? && !name.end_with?("=") && body.key?(key) && !self.class.method_defined?(name)
+      if args.empty? && !name.end_with?("=") && body.key?(key) && !reserved_method?(name)
         body[key]
       else
         super
@@ -52,10 +52,14 @@ module CashfreePg
     # @param include_private [Boolean]
     # @return [Boolean]
     def respond_to_missing?(name, include_private = false)
-      (body.key?(name.to_s) && !self.class.method_defined?(name)) || super
+      (body.key?(name.to_s) && !reserved_method?(name)) || super
     end
 
     private
+
+    def reserved_method?(name)
+      self.class.method_defined?(name) || self.class.private_method_defined?(name)
+    end
 
     # @return [Hash]
     def body

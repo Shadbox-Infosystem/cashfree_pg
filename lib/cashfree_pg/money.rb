@@ -11,6 +11,7 @@ module CashfreePg
   #
   # @api private
   module Money
+    # Matches payload keys whose values must be serialized as two-decimal JSON numbers.
     AMOUNT_KEY = /(?:\A|_)amount\z/
 
     module_function
@@ -34,7 +35,8 @@ module CashfreePg
     # @return [BigDecimal] rounded half-up to two places
     def coerce(value)
       decimal = case value
-                when Integer, BigDecimal then BigDecimal(value)
+                when BigDecimal then value
+                when Integer then BigDecimal(value)
                 when String then decimal_from_string(value)
                 when Float then decimal_from_float(value)
                 else raise ArgumentError, "amount must be a String, Integer, or BigDecimal"

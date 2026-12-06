@@ -1,15 +1,16 @@
 <div align="center">
 
-<img src="docs/assets/logo.png" alt="cashfree_pg: Unofficial Ruby Client for Cashfree Payments" width="360">
+<img src="https://raw.githubusercontent.com/Shadbox-Infosystem/cashfree_pg/main/docs/assets/logo.png" alt="cashfree_pg: Unofficial Ruby Client for Cashfree Payments" width="360">
 
 **Orders, payments, UPI, refunds, payment links and webhook verification<br>for the Cashfree Payment Gateway, from plain Ruby or Rails.**
 
+[![Gem Version](https://img.shields.io/gem/v/cashfree_pg?color=CC342D)](https://rubygems.org/gems/cashfree_pg)
 [![CI](https://github.com/Shadbox-Infosystem/cashfree_pg/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Shadbox-Infosystem/cashfree_pg/actions/workflows/ci.yml)
-[![Ruby](https://img.shields.io/badge/ruby-%E2%89%A5%203.3-CC342D?logo=ruby&logoColor=white)](cashfree_pg.gemspec)
-[![Cashfree API](https://img.shields.io/badge/x--api--version-2025--01--01-2F3B52)](docs/api.md)
-[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE.txt)
+[![Ruby](https://img.shields.io/badge/ruby-%E2%89%A5%203.3-CC342D?logo=ruby&logoColor=white)](https://github.com/Shadbox-Infosystem/cashfree_pg/blob/main/cashfree_pg.gemspec)
+[![Cashfree API](https://img.shields.io/badge/x--api--version-2025--01--01-2F3B52)](https://github.com/Shadbox-Infosystem/cashfree_pg/blob/main/docs/api.md)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/Shadbox-Infosystem/cashfree_pg/blob/main/LICENSE.txt)
 
-[Quick start](#-quick-start) · [Payment flow](#-payment-flow) · [Rails](#-rails-integration) · [API reference](docs/api.md) · [Webhooks](docs/webhooks.md) · [Sandbox testing](#-sandbox-testing)
+[Quick start](#-quick-start) · [Payment flow](#-payment-flow) · [Rails](#-rails-integration) · [API reference](https://github.com/Shadbox-Infosystem/cashfree_pg/blob/main/docs/api.md) · [Webhooks](https://github.com/Shadbox-Infosystem/cashfree_pg/blob/main/docs/webhooks.md) · [Sandbox testing](#-sandbox-testing)
 
 </div>
 
@@ -49,8 +50,8 @@ How one payment moves through your app, `cashfree_pg` and Cashfree:
 
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/payment-flow-dark.svg">
-    <img src="docs/assets/payment-flow-light.svg" width="100%" alt="Payment flow: 1. create the order with orders.create on your server, 2. the customer pays on Cashfree checkout or UPI, 3. verify the webhook with Webhook.construct_event, 4. confirm with orders.fetch that order_status is PAID, 5. optionally refund with refunds.create">
+    <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Shadbox-Infosystem/cashfree_pg/main/docs/assets/payment-flow-dark.svg">
+    <img src="https://raw.githubusercontent.com/Shadbox-Infosystem/cashfree_pg/main/docs/assets/payment-flow-light.svg" width="100%" alt="Payment flow: 1. create the order with orders.create on your server, 2. the customer pays on Cashfree checkout or UPI, 3. verify the webhook with Webhook.construct_event, 4. confirm with orders.fetch that order_status is PAID, 5. optionally refund with refunds.create">
   </picture>
 </p>
 
@@ -111,7 +112,7 @@ client.orders.fetch(order.order_id).order_status # => "ACTIVE", "PAID", ...
 | `open_timeout` | `30` | Seconds to wait for a connection. |
 | `read_timeout` | `60` | Seconds to wait for a response. |
 
-[`.env.example`](.env.example) lists the variable names this repository's tooling uses. Never commit real credentials; `.env` is git-ignored.
+[`.env.example`](https://github.com/Shadbox-Infosystem/cashfree_pg/blob/main/.env.example) lists the variable names this repository's tooling uses. Never commit real credentials; `.env` is git-ignored.
 
 To try unreleased changes, install from GitHub: `gem "cashfree_pg", github: "Shadbox-Infosystem/cashfree_pg", branch: "main"`.
 
@@ -128,7 +129,7 @@ order.dig(:customer_details, :customer_id)  # use [] or dig for keys like hash o
 order.request_id                            # quote this to Cashfree support
 ```
 
-`payments.list` and `payment_links.orders` return an Array of `Response`. Every method and its Cashfree endpoint is listed in [docs/api.md](docs/api.md).
+`payments.list` and `payment_links.orders` return an Array of `Response`. Every method and its Cashfree endpoint is listed in [docs/api.md](https://github.com/Shadbox-Infosystem/cashfree_pg/blob/main/docs/api.md).
 
 <details>
 <summary><b>UPI: intent, QR and collect</b></summary>
@@ -225,7 +226,7 @@ rescue CashfreePg::Error => e
 end
 ```
 
-HTTP 400, 401, 403, 404, 409, 422 and 429 each have their own class; 5xx raises `APIError`, and a missing response raises `ConnectionError` or `TimeoutError`. The full mapping is in [docs/api.md](docs/api.md#errors). Bad local input, such as a blank id or an unknown UPI channel, raises `ArgumentError` before any request is sent.
+HTTP 400, 401, 403, 404, 409, 422 and 429 each have their own class; 5xx raises `APIError`, and a missing response raises `ConnectionError` or `TimeoutError`. The full mapping is in [docs/api.md](https://github.com/Shadbox-Infosystem/cashfree_pg/blob/main/docs/api.md#errors). Bad local input, such as a blank id or an unknown UPI channel, raises `ArgumentError` before any request is sent.
 
 ## 🚂 Rails integration
 
@@ -266,13 +267,13 @@ end
 ```
 
 > [!WARNING]
-> Pass `request.raw_post`, never parsed params. Re-encoding changes amounts like `10.10` and the signature will not match. See [docs/webhooks.md](docs/webhooks.md) for deduplication, the optional `tolerance:` window and Cashfree's IP allow-list.
+> Pass `request.raw_post`, never parsed params. Re-encoding changes amounts like `10.10` and the signature will not match. See [docs/webhooks.md](https://github.com/Shadbox-Infosystem/cashfree_pg/blob/main/docs/webhooks.md) for deduplication, the optional `tolerance:` window and Cashfree's IP allow-list.
 
 ## 🧪 Sandbox testing
 
-**Unit specs run on every push.** RSpec with WebMock (real network blocked) covers every resource method, headers, money handling, each HTTP status mapping, timeouts, secret redaction and webhook signatures. SimpleCov fails the run below 90% line coverage, and [CI](.github/workflows/ci.yml) runs on Ruby 3.3, 3.4 and latest, with `bundler-audit` and a `gitleaks` secret scan.
+**Unit specs run on every push.** RSpec with WebMock (real network blocked) covers every resource method, headers, money handling, each HTTP status mapping, timeouts, secret redaction and webhook signatures. SimpleCov fails the run below 90% line coverage, and [CI](https://github.com/Shadbox-Infosystem/cashfree_pg/blob/main/.github/workflows/ci.yml) runs on Ruby 3.3, 3.4 and latest, with `bundler-audit` and a `gitleaks` secret scan.
 
-**Integration specs hit the real sandbox.** [`spec/integration/sandbox_spec.rb`](spec/integration/sandbox_spec.rb) runs against `sandbox.cashfree.com/pg` when you provide credentials. It skips without them, refuses to run with `CASHFREE_ENVIRONMENT=production`, and does not run in CI.
+**Integration specs hit the real sandbox.** [`spec/integration/sandbox_spec.rb`](https://github.com/Shadbox-Infosystem/cashfree_pg/blob/main/spec/integration/sandbox_spec.rb) runs against `sandbox.cashfree.com/pg` when you provide credentials. It skips without them, refuses to run with `CASHFREE_ENVIRONMENT=production`, and does not run in CI.
 
 | Flow | Verified against the sandbox |
 | --- | --- |
@@ -307,15 +308,15 @@ bin/console                           # IRB with the gem loaded, sandbox only
 | :---: | --- |
 | ✅ | Orders, payments, pre-authorisation, UPI (intent, QR, collect), refunds, payment links |
 | ✅ | Webhook verification, typed errors, exact money, RBS signatures, idempotency keys |
-| 🚧 | First RubyGems release (v0.1.0) through the trusted-publishing [release workflow](.github/workflows/release.yml) |
+| ✅ | Published on RubyGems through the trusted-publishing [release workflow](https://github.com/Shadbox-Infosystem/cashfree_pg/blob/main/.github/workflows/release.yml) |
 | 📋 | Stabilise the public API for v1.0 |
 | 📋 | More PG endpoints, such as Order Pay for cards and netbanking, settlements and subscriptions |
 
-Until v1.0, a minor release may include breaking changes, listed in the [changelog](CHANGELOG.md). Pin with `~> 0.1.0` to get only patch updates. Missing something? [Open an issue](https://github.com/Shadbox-Infosystem/cashfree_pg/issues) before starting larger work.
+Until v1.0, a minor release may include breaking changes, listed in the [changelog](https://github.com/Shadbox-Infosystem/cashfree_pg/blob/main/CHANGELOG.md). Pin with `~> 0.1.0` to get only patch updates. Missing something? [Open an issue](https://github.com/Shadbox-Infosystem/cashfree_pg/issues) before starting larger work.
 
 ## 🤝 Contributing
 
-Bug reports and pull requests are welcome. This gem sits in payment flows, so correctness and security come before new features. Read [CONTRIBUTING.md](CONTRIBUTING.md) first.
+Bug reports and pull requests are welcome. This gem sits in payment flows, so correctness and security come before new features. Read [CONTRIBUTING.md](https://github.com/Shadbox-Infosystem/cashfree_pg/blob/main/CONTRIBUTING.md) first.
 
 ```bash
 git checkout dev && git checkout -b fix/short-description
@@ -323,11 +324,11 @@ bin/setup            # install dependencies
 bundle exec rake     # specs, RuboCop, RBS validation and gem contents check
 ```
 
-Match new endpoints to Cashfree's current API reference, cover them with RSpec and WebMock, never use `Float` for amounts, add a line under `[Unreleased]` in [CHANGELOG.md](CHANGELOG.md), and open the pull request against `dev`. Never put real credentials or customer data in code, fixtures or screenshots. Report vulnerabilities privately as described in [SECURITY.md](SECURITY.md). Everyone taking part follows the [code of conduct](CODE_OF_CONDUCT.md).
+Match new endpoints to Cashfree's current API reference, cover them with RSpec and WebMock, never use `Float` for amounts, add a line under `[Unreleased]` in [CHANGELOG.md](https://github.com/Shadbox-Infosystem/cashfree_pg/blob/main/CHANGELOG.md), and open the pull request against `dev`. Never put real credentials or customer data in code, fixtures or screenshots. Report vulnerabilities privately as described in [SECURITY.md](https://github.com/Shadbox-Infosystem/cashfree_pg/blob/main/SECURITY.md). Everyone taking part follows the [code of conduct](https://github.com/Shadbox-Infosystem/cashfree_pg/blob/main/CODE_OF_CONDUCT.md).
 
 ## 📄 License
 
-Released under the [MIT License](LICENSE.txt). Copyright © 2026 Muballigh Faraz.
+Released under the [MIT License](https://github.com/Shadbox-Infosystem/cashfree_pg/blob/main/LICENSE.txt). Copyright © 2026 Muballigh Faraz.
 
 "Cashfree" and "Cashfree Payments" are names of their respective owner, used here only to describe which API this library talks to. For official SDKs and support, see [cashfree.com](https://www.cashfree.com).
 

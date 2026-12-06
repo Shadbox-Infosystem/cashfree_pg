@@ -4,6 +4,22 @@ All notable changes to this project are documented in this file. The format is b
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [0.1.1] - 2026-12-06
+
+### Fixed
+
+- `CashfreePg::Webhook.construct_event`: handle `ASCII-8BIT` raw bodies containing UTF-8 bytes without raising `Encoding::CompatibilityError`, and validate `tolerance` as a non-negative finite number.
+- `CashfreePg::Response`: avoid reporting private `Kernel` or `Response` methods (such as `format` or `body`) as dynamic field readers via `respond_to?`.
+- `CashfreePg::Payments#upi`: raise `ArgumentError` instead of `NoMethodError` for non-symbolizable channels, prevent `options` from overriding `channel` or `upi_id`, and reject whitespace-only `payment_session_id` strings.
+- `CashfreePg::Client`: validate `environment` even when `base_url` is overridden, validate `base_url` as an HTTPS URI with a host, and require positive finite timeouts.
+- `CashfreePg::Request`: scrub `client_secret` from `code` and `type` error fields, reject `..` / `%2e%2e` path traversal segments, and map `Errno::ETIMEDOUT`, `Errno::ECONNRESET`, and `EOFError` to `TimeoutError` / `ConnectionError`.
+- `CashfreePg::Refunds#list`: raise `APIError` when Cashfree returns a non-array payload.
+
+### Changed
+
+- `CashfreePg::Client` and `CashfreePg::Request`: cache frozen base headers on the client instead of rebuilding static header hashes on every request.
+- `CashfreePg::Money`: avoid re-wrapping `BigDecimal` values during coercion.
+
 ## [0.1.0] - 2026-10-26
 
 ### Added

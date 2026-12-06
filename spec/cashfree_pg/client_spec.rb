@@ -28,7 +28,28 @@ RSpec.describe CashfreePg::Client do
 
   it "rejects a blank secret and an unknown environment" do
     expect { build_client(client_secret: "  ") }.to raise_error(ArgumentError, /client_secret/)
+    expect { build_client(client_id: "  ") }.to raise_error(ArgumentError, /client_id/)
+    expect { build_client(api_version: "") }.to raise_error(ArgumentError, /api_version/)
     expect { build_client(environment: :live) }.to raise_error(ArgumentError, /environment/)
+    expect { build_client(environment: :live, base_url: "https://example.test", allow_custom_base_url: true) }
+      .to raise_error(ArgumentError, /environment/)
+  end
+
+  it "rejects invalid custom base URLs and timeouts" do
+    expect { build_client(base_url: "https://", allow_custom_base_url: true) }
+      .to raise_error(ArgumentError, /https/)
+    expect { build_client(base_url: 123, allow_custom_base_url: true) }
+      .to raise_error(ArgumentError, /https/)
+    expect { build_client(open_timeout: 0) }.to raise_error(ArgumentError, /open_timeout/)
+    expect { build_client(read_timeout: -5) }.to raise_error(ArgumentError, /read_timeout/)
+    expect { build_client(read_timeout: "10") }.to raise_error(ArgumentError, /read_timeout/)
+  end
+
+  it "configures open and read timeouts on the connection" do
+    connection = build_client(open_timeout: 5, read_timeout: 15).instance_variable_get(:@connection)
+
+    expect(connection.options.open_timeout).to eq(5)
+    expect(connection.options.timeout).to eq(15)
   end
 
   it "keeps a separate connection on each client" do

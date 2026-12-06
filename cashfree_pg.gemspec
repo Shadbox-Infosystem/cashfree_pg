@@ -6,13 +6,13 @@ Gem::Specification.new do |spec|
   spec.name = "cashfree_pg"
   spec.version = CashfreePg::VERSION
   spec.authors = ["Muballigh Faraz"]
-  spec.email = ["support@shadbox.com"]
+  spec.email = ["muballigh.shahid@gmail.com"]
 
   spec.summary = "Unofficial Ruby client for the Cashfree Payments API."
-  spec.description = "A small, well-tested Ruby client for Cashfree Payment Gateway APIs: orders, payments, " \
-                     "UPI, refunds, payment links and webhook verification. Instance-based, thread-safe, " \
-                     "with API version pinning, exact money handling and secrets redacted by default. " \
-                     "Not affiliated with or endorsed by Cashfree Payments."
+  spec.description = "An unofficial, thread-safe Ruby client for the Cashfree Payment Gateway API, supporting " \
+                     "orders, payments, pre-authorisation, UPI, refunds, payment links, and webhook " \
+                     "verification. Built with per-instance credentials, pinned API versioning, exact BigDecimal " \
+                     "money handling, typed errors, and secret redaction. Not affiliated with Cashfree Payments."
   spec.homepage = "https://github.com/Shadbox-Infosystem/cashfree_pg"
   spec.license = "MIT"
   spec.required_ruby_version = ">= 3.3.0"
@@ -20,6 +20,7 @@ Gem::Specification.new do |spec|
   spec.metadata["allowed_push_host"] = "https://rubygems.org"
   spec.metadata["homepage_uri"] = spec.homepage
   spec.metadata["source_code_uri"] = spec.homepage
+  spec.metadata["documentation_uri"] = "https://rubydoc.info/gems/cashfree_pg"
   spec.metadata["changelog_uri"] = "#{spec.homepage}/blob/main/CHANGELOG.md"
   spec.metadata["bug_tracker_uri"] = "#{spec.homepage}/issues"
   spec.metadata["rubygems_mfa_required"] = "true"

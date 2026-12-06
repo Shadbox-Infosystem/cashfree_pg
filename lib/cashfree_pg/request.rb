@@ -8,6 +8,7 @@ module CashfreePg
   #
   # @api private
   class Request
+    # HTTP status codes mapped to typed {CashfreePg::Error} subclasses.
     STATUS_ERRORS = {
       400 => InvalidRequestError,
       401 => AuthenticationError,
@@ -17,6 +18,14 @@ module CashfreePg
       422 => ValidationError,
       429 => RateLimitError
     }.freeze
+
+    # Exceptions mapped to {TimeoutError}.
+    TIMEOUT_ERRORS = [Faraday::TimeoutError, Timeout::Error, Errno::ETIMEDOUT].freeze
+
+    # Exceptions mapped to {ConnectionError}.
+    CONNECTION_ERRORS = [
+      Faraday::ConnectionFailed, Faraday::SSLError, Errno::ECONNREFUSED, Errno::ECONNRESET, EOFError, SocketError
+    ].freeze
 
     # @param client [Client]
     # @param connection [Faraday::Connection]
@@ -36,9 +45,9 @@ module CashfreePg
       @method = method
       @request_id = SecureRandom.uuid
       handle(dispatch(request_path(path), body, request_headers(skip_auth, idempotency_key)))
-    rescue Faraday::TimeoutError, Timeout::Error
+    rescue *TIMEOUT_ERRORS
       raise timeout_error
-    rescue Faraday::ConnectionFailed, Faraday::SSLError, Errno::ECONNREFUSED, SocketError
+    rescue *CONNECTION_ERRORS
       raise ConnectionError.new("connection failed request_id=#{@request_id}", request_id: @request_id)
     end
 
@@ -52,17 +61,9 @@ module CashfreePg
     end
 
     def request_headers(skip_auth, idempotency_key)
-      headers = {
-        "User-Agent" => "cashfree_pg/#{VERSION} ruby/#{RUBY_VERSION}",
-        "Accept" => "application/json",
-        "Content-Type" => "application/json",
-        "x-api-version" => @client.api_version,
-        "x-request-id" => @request_id
-      }
+      headers = @client.default_headers(skip_auth: skip_auth).merge("x-request-id" => @request_id)
       headers["x-idempotency-key"] = idempotency_key if idempotency_key
-      return headers if skip_auth
-
-      headers.merge("x-client-id" => @client.client_id, "x-client-secret" => @client.client_secret)
+      headers
     end
 
     def handle(response)
@@ -99,12 +100,16 @@ module CashfreePg
 
     def error_message(status, payload, request_id)
       parts = ["status=#{status}"]
-      parts << "code=#{payload["code"]}" if payload["code"]
-      parts << "type=#{payload["type"]}" if payload["type"]
-      detail = payload["message"].to_s.gsub(@client.client_secret, "[FILTERED]")
+      parts << "code=#{redact(payload["code"])}" if payload["code"]
+      parts << "type=#{redact(payload["type"])}" if payload["type"]
+      detail = redact(payload["message"])
       parts << detail unless detail.empty?
       parts << "request_id=#{request_id}"
       parts.join(" ")
+    end
+
+    def redact(value)
+      value.to_s.gsub(@client.client_secret, "[FILTERED]")
     end
 
     # An empty body is `{}`. Invalid JSON is nil.
@@ -129,9 +134,18 @@ module CashfreePg
     end
 
     def validate_path!(path)
-      return if path.is_a?(String) && path.start_with?("/") && !path.start_with?("//")
+      return if valid_relative_path?(path)
 
       raise ArgumentError, "path must be a relative path starting with /"
+    end
+
+    def valid_relative_path?(path)
+      path.is_a?(String) && path.start_with?("/") && !path.start_with?("//") && !path_traversal?(path)
+    end
+
+    def path_traversal?(path)
+      path_only = path.split("?", 2).first.to_s
+      path_only.split("/").any? { |segment| segment == ".." || segment.casecmp?("%2e%2e") }
     end
   end
 end
