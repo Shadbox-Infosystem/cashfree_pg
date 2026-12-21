@@ -34,17 +34,20 @@ module CashfreePg
       @connection = connection
     end
 
-    # @param method [Symbol] `:get`, `:post` or `:patch`
+    # @param method [Symbol] `:get`, `:post`, `:patch`, `:put` or `:delete`
     # @param path [String]
     # @param body [Hash, nil]
+    # @param params [Hash, nil]
     # @param skip_auth [Boolean]
     # @param idempotency_key [String, nil]
     # @return [Response]
-    def perform(method, path, body: nil, skip_auth: false, idempotency_key: nil)
+    def perform(method, path, body: nil, params: nil, skip_auth: false, idempotency_key: nil)
       validate_path!(path)
+      raise ArgumentError, "params must be a Hash" if params && !params.is_a?(Hash)
+
       @method = method
       @request_id = SecureRandom.uuid
-      handle(dispatch(request_path(path), body, request_headers(skip_auth, idempotency_key)))
+      handle(dispatch(request_path(path), body, params, request_headers(skip_auth, idempotency_key)))
     rescue *TIMEOUT_ERRORS
       raise timeout_error
     rescue *CONNECTION_ERRORS
@@ -53,11 +56,19 @@ module CashfreePg
 
     private
 
-    def dispatch(path, body, headers)
+    def dispatch(path, body, params, headers)
       @connection.public_send(@method, path) do |req|
         req.headers.update(headers)
+        apply_params(req, params)
         req.body = JSON.generate(Money.normalize(body)) if body
       end
+    end
+
+    def apply_params(req, params)
+      return unless params
+
+      compacted = params.compact
+      req.params.update(compacted) unless compacted.empty?
     end
 
     def request_headers(skip_auth, idempotency_key)

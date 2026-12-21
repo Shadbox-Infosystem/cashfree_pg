@@ -48,8 +48,10 @@ module CashfreePg
     # @param read_timeout [Numeric]
     # @param base_url [String, nil] test-only override; must be https
     # @param allow_custom_base_url [Boolean]
+    # @param adapter [Symbol, Array] Faraday adapter (e.g. `:net_http_persistent`)
     def initialize(client_id:, client_secret:, environment: :sandbox, api_version: DEFAULT_API_VERSION,
-                   open_timeout: 30, read_timeout: 60, base_url: nil, allow_custom_base_url: false)
+                   open_timeout: 30, read_timeout: 60, base_url: nil, allow_custom_base_url: false,
+                   adapter: Faraday.default_adapter)
       @client_id = required_string(client_id, "client_id")
       @client_secret = required_string(client_secret, "client_secret")
       @environment = environment
@@ -58,16 +60,18 @@ module CashfreePg
       @public_headers = build_public_headers.freeze
       @auth_headers = @public_headers.merge("x-client-id" => @client_id, "x-client-secret" => @client_secret).freeze
       @connection = build_connection(positive_timeout(open_timeout, "open_timeout"),
-                                     positive_timeout(read_timeout, "read_timeout"))
+                                     positive_timeout(read_timeout, "read_timeout"),
+                                     adapter || Faraday.default_adapter)
     end
 
     # @param path [String] absolute path on the Cashfree host, such as `/orders`
+    # @param params [Hash, nil] query parameters
     # @param skip_auth [Boolean] omit client id and secret; `x-api-version` is still sent
     # @return [Response]
     # @example
     #   client.get("/orders/order_123")
-    def get(path, skip_auth: false)
-      call(:get, path, skip_auth: skip_auth)
+    def get(path, params: nil, skip_auth: false)
+      call(:get, path, params: params, skip_auth: skip_auth)
     end
 
     # @param path [String]
@@ -83,11 +87,31 @@ module CashfreePg
 
     # @param path [String]
     # @param body [Hash]
+    # @param skip_auth [Boolean]
+    # @param idempotency_key [String, nil]
     # @return [Response]
     # @example
     #   client.patch("/orders/order_123", { order_status: "TERMINATED" })
-    def patch(path, body)
-      call(:patch, path, body: body)
+    def patch(path, body, skip_auth: false, idempotency_key: nil)
+      call(:patch, path, body: body, skip_auth: skip_auth, idempotency_key: idempotency_key)
+    end
+
+    # @param path [String]
+    # @param body [Hash, nil]
+    # @param skip_auth [Boolean]
+    # @param idempotency_key [String, nil]
+    # @return [Response]
+    def put(path, body = nil, skip_auth: false, idempotency_key: nil)
+      call(:put, path, body: body, skip_auth: skip_auth, idempotency_key: idempotency_key)
+    end
+
+    # @param path [String]
+    # @param params [Hash, nil]
+    # @param skip_auth [Boolean]
+    # @param idempotency_key [String, nil]
+    # @return [Response]
+    def delete(path, params: nil, skip_auth: false, idempotency_key: nil)
+      call(:delete, path, params: params, skip_auth: skip_auth, idempotency_key: idempotency_key)
     end
 
     # @return [Refunds]
@@ -116,6 +140,13 @@ module CashfreePg
     #   client.payments.upi(order, channel: :intent)
     def payments
       @payments ||= Payments.new(self)
+    end
+
+    # @return [Settlements]
+    # @example
+    #   client.settlements.for_order("order_123")
+    def settlements
+      @settlements ||= Settlements.new(self)
     end
 
     # @api private
@@ -188,12 +219,12 @@ module CashfreePg
       end
     end
 
-    def build_connection(open_timeout, read_timeout)
+    def build_connection(open_timeout, read_timeout, adapter)
       Faraday.new(url: base_url) do |faraday|
         faraday.options.open_timeout = open_timeout
         faraday.options.timeout = read_timeout
         faraday.ssl.verify = true
-        faraday.adapter Faraday.default_adapter
+        faraday.adapter(*Array(adapter))
       end
     end
   end
