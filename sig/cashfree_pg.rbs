@@ -66,14 +66,17 @@ module CashfreePg
     attr_reader api_version: String
     attr_reader base_url: String
 
-    def initialize: (client_id: String, client_secret: String, ?environment: Symbol, ?api_version: String, ?open_timeout: Numeric, ?read_timeout: Numeric, ?base_url: String?, ?allow_custom_base_url: bool) -> void
-    def get: (String path, ?skip_auth: bool) -> Response
+    def initialize: (client_id: String, client_secret: String, ?environment: Symbol, ?api_version: String, ?open_timeout: Numeric, ?read_timeout: Numeric, ?base_url: String?, ?allow_custom_base_url: bool, ?adapter: Symbol | Array[untyped]) -> void
+    def get: (String path, ?params: Hash[untyped, untyped]?, ?skip_auth: bool) -> Response
     def post: (String path, ?Hash[untyped, untyped]? body, ?skip_auth: bool, ?idempotency_key: String?) -> Response
-    def patch: (String path, Hash[untyped, untyped] body) -> Response
+    def patch: (String path, Hash[untyped, untyped] body, ?skip_auth: bool, ?idempotency_key: String?) -> Response
+    def put: (String path, ?Hash[untyped, untyped]? body, ?skip_auth: bool, ?idempotency_key: String?) -> Response
+    def delete: (String path, ?params: Hash[untyped, untyped]?, ?skip_auth: bool, ?idempotency_key: String?) -> Response
     def orders: () -> Orders
     def payments: () -> Payments
     def refunds: () -> Refunds
     def payment_links: () -> PaymentLinks
+    def settlements: () -> Settlements
     def inspect: () -> String
     def to_s: () -> String
   end
@@ -91,7 +94,7 @@ module CashfreePg
   class Refunds < Resource
     def create: (String order_id, ?idempotency_key: String?, **untyped) -> Response
     def fetch: (String order_id, String refund_id) -> Response
-    def list: (String order_id) -> Response
+    def list: (String order_id) -> Array[Response]
   end
 
   class PaymentLinks < Resource
@@ -107,7 +110,15 @@ module CashfreePg
     def list: (String order_id) -> Array[Response]
     def fetch: (String order_id, String cf_payment_id) -> Response
     def upi: (untyped order, channel: Symbol | String, ?upi_id: String?, **untyped) -> Response
+    def pay: (untyped order, payment_method: Hash[untyped, untyped], **untyped) -> Response
+    def authenticate: (String cf_payment_id, action: Symbol | String, ?otp: (String | Integer)?) -> Response
     def authorize: (String order_id, action: Symbol | String, ?amount: untyped?, ?idempotency_key: String?) -> Response
+  end
+
+  class Settlements < Resource
+    def for_order: (String order_id) -> Response
+    def list: (pagination: Hash[untyped, untyped], ?filters: Hash[untyped, untyped]?) -> Response
+    def recon: (pagination: Hash[untyped, untyped], ?filters: Hash[untyped, untyped]?) -> Response
   end
 
   class Webhook

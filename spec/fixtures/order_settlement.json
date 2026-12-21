@@ -1,0 +1,19 @@
+{
+  "order_details": {
+    "order_amount": 10.10,
+    "order_currency": "INR",
+    "order_id": "order_123"
+  },
+  "payment_details": {
+    "cf_payment_id": "12376123",
+    "payment_currency": "INR",
+    "payment_amount": 10.10,
+    "settlement_amount": 9.80
+  },
+  "settlement_details": {
+    "cf_settlement_id": "312048765",
+    "status": "SUCCESS",
+    "settlement_utr": "CFUTR123456",
+    "settlement_currency": "INR"
+  }
+}

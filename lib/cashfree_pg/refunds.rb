@@ -25,17 +25,12 @@ module CashfreePg
       @client.get("#{order_path(order_id)}/refunds/#{segment(refund_id, "refund_id")}")
     end
 
-    # Cashfree returns a JSON array. It is not wrapped item by item.
-    #
     # @param order_id [String]
-    # @return [Response]
+    # @return [Array<Response>]
     # @example
-    #   client.refunds.list("order_123").to_h
+    #   client.refunds.list("order_123")
     def list(order_id)
-      response = @client.get("#{order_path(order_id)}/refunds")
-      return response if response.to_h.is_a?(Array)
-
-      raise APIError.new("refunds list was not an array", status: response.status, request_id: response.request_id)
+      list_of(@client.get("#{order_path(order_id)}/refunds"), "refunds")
     end
   end
 end

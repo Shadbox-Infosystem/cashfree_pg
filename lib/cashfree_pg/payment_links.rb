@@ -48,8 +48,8 @@ module CashfreePg
     #   order_id = client.payment_links.orders("link_123").first.order_id
     def orders(link_id, status: nil)
       path = "/links/#{segment(link_id, "link_id")}/orders"
-      path += "?#{URI.encode_www_form(status: status)}" if status
-      list_of(@client.get(path), "link orders")
+      params = status ? { status: status } : nil
+      list_of(@client.get(path, params: params), "link orders")
     end
   end
 end

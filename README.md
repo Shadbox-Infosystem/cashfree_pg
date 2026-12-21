@@ -111,6 +111,7 @@ client.orders.fetch(order.order_id).order_status # => "ACTIVE", "PAID", ...
 | `api_version` | `"2025-01-01"` | Sent as `x-api-version` on every call. |
 | `open_timeout` | `30` | Seconds to wait for a connection. |
 | `read_timeout` | `60` | Seconds to wait for a response. |
+| `adapter` | `Faraday.default_adapter` | Optional Faraday adapter (e.g. `:net_http_persistent`). |
 
 [`.env.example`](https://github.com/Shadbox-Infosystem/cashfree_pg/blob/main/.env.example) lists the variable names this repository's tooling uses. Never commit real credentials; `.env` is git-ignored.
 
@@ -129,7 +130,7 @@ order.dig(:customer_details, :customer_id)  # use [] or dig for keys like hash o
 order.request_id                            # quote this to Cashfree support
 ```
 
-`payments.list` and `payment_links.orders` return an Array of `Response`. Every method and its Cashfree endpoint is listed in [docs/api.md](https://github.com/Shadbox-Infosystem/cashfree_pg/blob/main/docs/api.md).
+`payments.list`, `refunds.list`, and `payment_links.orders` return an Array of `Response`. Every method and its Cashfree endpoint is listed in [docs/api.md](https://github.com/Shadbox-Infosystem/cashfree_pg/blob/main/docs/api.md).
 
 <details>
 <summary><b>UPI: intent, QR and collect</b></summary>
@@ -148,13 +149,17 @@ Calling Order Pay from a server needs Cashfree's S2S feature on your account. Wi
 </details>
 
 <details>
-<summary><b>Payments and pre-authorisation</b></summary>
+<summary><b>Payments, Order Pay, OTP and pre-authorisation</b></summary>
 
 <br>
 
 ```ruby
 payments = client.payments.list(order.order_id)
 client.payments.fetch(order.order_id, payments.first.cf_payment_id)
+
+# Generic Order Pay (netbanking, cards, wallets, etc. — needs S2S, and PCI-DSS for cards)
+pay_res = client.payments.pay(order, payment_method: { netbanking: { channel: "link", netbanking_bank_code: 3003 } })
+client.payments.authenticate(pay_res.cf_payment_id, action: :submit_otp, otp: "111000")
 
 client.payments.authorize(order.order_id, action: :capture, amount: "499.00", idempotency_key: "cap_1")
 client.payments.authorize(order.order_id, action: :void, idempotency_key: "void_1")
@@ -197,16 +202,29 @@ client.refunds.create(paid.first.order_id, refund_amount: "499.00", refund_id: "
 </details>
 
 <details>
+<summary><b>Settlements and reconciliation</b></summary>
+
+<br>
+
+```ruby
+client.settlements.for_order(order.order_id)
+client.settlements.list(pagination: { limit: 10 }, filters: { settlement_status: ["SUCCESS"] })
+client.settlements.recon(pagination: { limit: 10 }, filters: { start_date: "2025-01-01T00:00:00Z" })
+```
+
+</details>
+
+<details>
 <summary><b>Terminating orders and calling other endpoints</b></summary>
 
 <br>
 
 ```ruby
 client.orders.terminate(order.order_id).order_status # => "TERMINATED" or "TERMINATION_REQUESTED"
-client.get("/orders/order_123") # any PG endpoint, same auth headers, errors and Response
+client.get("/orders/order_123", params: { expand: "customer_details" }) # any PG endpoint
 ```
 
-`client.get`, `client.post` and `client.patch` take paths relative to `/pg`.
+`client.get`, `client.post`, `client.patch`, `client.put` and `client.delete` take paths relative to `/pg`.
 
 </details>
 
@@ -306,11 +324,11 @@ bin/console                           # IRB with the gem loaded, sandbox only
 
 | Status | Scope |
 | :---: | --- |
-| ✅ | Orders, payments, pre-authorisation, UPI (intent, QR, collect), refunds, payment links |
+| ✅ | Orders, payments, pre-authorisation, Order Pay (UPI, cards, netbanking, wallets, OTP), refunds, payment links, settlements |
 | ✅ | Webhook verification, typed errors, exact money, RBS signatures, idempotency keys |
 | ✅ | Published on RubyGems through the trusted-publishing [release workflow](https://github.com/Shadbox-Infosystem/cashfree_pg/blob/main/.github/workflows/release.yml) |
 | 📋 | Stabilise the public API for v1.0 |
-| 📋 | More PG endpoints, such as Order Pay for cards and netbanking, settlements and subscriptions |
+| 📋 | Subscriptions and plans |
 
 Until v1.0, a minor release may include breaking changes, listed in the [changelog](https://github.com/Shadbox-Infosystem/cashfree_pg/blob/main/CHANGELOG.md). Pin with `~> 0.1.0` to get only patch updates. Missing something? [Open an issue](https://github.com/Shadbox-Infosystem/cashfree_pg/issues) before starting larger work.
 

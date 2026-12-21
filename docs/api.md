@@ -12,6 +12,8 @@ Paths are relative to `https://sandbox.cashfree.com/pg` or `https://api.cashfree
 | `client.payments.list(order_id)` | `GET /orders/{order_id}/payments` | [Get Payments for an Order](https://www.cashfree.com/docs/api-reference/payments/latest/payments/get-payments-for-an-order) |
 | `client.payments.fetch(order_id, cf_payment_id)` | `GET /orders/{order_id}/payments/{cf_payment_id}` | [Get Payment by ID](https://www.cashfree.com/docs/api-reference/payments/latest/payments/get-payment-by-id) |
 | `client.payments.upi(order, channel:, upi_id: nil, **options)` | `POST /orders/sessions` (no client secret) | [Order Pay](https://www.cashfree.com/docs/api-reference/payments/latest/payments/pay) |
+| `client.payments.pay(order, payment_method:, **options)` | `POST /orders/sessions` (no client secret) | [Order Pay](https://www.cashfree.com/docs/api-reference/payments/latest/payments/pay) |
+| `client.payments.authenticate(cf_payment_id, action:, otp: nil)` | `POST /orders/pay/authenticate/{cf_payment_id}` | [Submit or Resend OTP](https://www.cashfree.com/docs/api-reference/payments/latest/payments/submit-or-resend-otp) |
 | `client.payments.authorize(order_id, action:, amount: nil, idempotency_key: nil)` | `POST /orders/{order_id}/authorization` | [Preauthorisation](https://www.cashfree.com/docs/api-reference/payments/latest/payments/authorize) |
 | `client.refunds.create(order_id, **attrs, idempotency_key: nil)` | `POST /orders/{order_id}/refunds` | [Create Refund](https://www.cashfree.com/docs/api-reference/payments/latest/refunds/create) |
 | `client.refunds.fetch(order_id, refund_id)` | `GET /orders/{order_id}/refunds/{refund_id}` | [Get Refund](https://www.cashfree.com/docs/api-reference/payments/latest/refunds/get) |
@@ -20,13 +22,15 @@ Paths are relative to `https://sandbox.cashfree.com/pg` or `https://api.cashfree
 | `client.payment_links.fetch(link_id)` | `GET /links/{link_id}` | [Fetch Payment Link Details](https://www.cashfree.com/docs/api-reference/payments/latest/payment-links/get) |
 | `client.payment_links.cancel(link_id)` | `POST /links/{link_id}/cancel` | [Cancel Payment Link](https://www.cashfree.com/docs/api-reference/payments/latest/payment-links/cancel) |
 | `client.payment_links.orders(link_id, status: nil)` | `GET /links/{link_id}/orders` | [Get Orders for a Payment Link](https://www.cashfree.com/docs/api-reference/payments/latest/payment-links/get-orders-for-a-payment-link) |
+| `client.settlements.for_order(order_id)` | `GET /orders/{order_id}/settlements` | [Get Settlements by Order ID](https://www.cashfree.com/docs/api-reference/payments/latest/settlements/get-settlements-by-order-id) |
+| `client.settlements.list(pagination:, filters: nil)` | `POST /settlements` | [Get All Settlements](https://www.cashfree.com/docs/api-reference/payments/latest/settlements/get-all-settlements) |
+| `client.settlements.recon(pagination:, filters: nil)` | `POST /settlement/recon` | [Settlement Reconciliation](https://www.cashfree.com/docs/api-reference/payments/latest/settlements/settlement-recon) |
 | `CashfreePg::Webhook.construct_event(raw_body:, headers:, secret:, tolerance: nil)` | none; runs in your app | [Verify Webhook Signatures](https://www.cashfree.com/docs/payments/online/webhooks/signature-verification) |
 
 ## Return values
 
 - Single objects are a `CashfreePg::Response`: read fields as methods (`order.order_status`) or with `[]` and `dig`. `status` and `request_id` are on every response.
-- `payments.list` and `payment_links.orders` return an Array of `Response`.
-- `refunds.list` returns one `Response`; `to_h` is Cashfree's array unchanged.
+- `payments.list`, `refunds.list`, and `payment_links.orders` return an Array of `Response`.
 - Amounts come back as `BigDecimal`.
 
 ## Errors

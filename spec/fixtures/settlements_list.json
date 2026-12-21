@@ -1,0 +1,13 @@
+{
+  "cursor": "cur_next_1",
+  "limit": 10,
+  "data": [
+    {
+      "cf_settlement_id": "312048765",
+      "settlement_utr": "CFUTR123456",
+      "status": "SUCCESS",
+      "settlement_amount": 9.80,
+      "settlement_currency": "INR"
+    }
+  ]
+}

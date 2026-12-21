@@ -53,7 +53,43 @@ module CashfreePg
 
       check_vpa!(upi_id) if upi_id
       upi = options.merge({ channel: cashfree_channel, upi_id: upi_id }.compact)
-      pay(session_id(order), upi)
+      pay(order, payment_method: { upi: upi })
+    end
+
+    # Start a payment on an order session for any Cashfree payment method (`card`, `netbanking`,
+    # `wallet`, `app`, `upi`, `emi`, `paylater`). No client secret is sent.
+    #
+    # @param order [Response, Hash, String] order response, or the payment_session_id
+    # @param payment_method [Hash] Cashfree `payment_method` payload
+    # @param options [Hash] top-level Order Pay fields, such as `transaction_expiry_time` or `offer_id`
+    # @return [Response]
+    # @example
+    #   client.payments.pay(order, payment_method: { netbanking: { channel: "link", netbanking_bank_code: 3003 } })
+    def pay(order, payment_method:, **options)
+      unless payment_method.is_a?(Hash) && !payment_method.empty?
+        raise ArgumentError, "payment_method must be a non-empty Hash"
+      end
+
+      payload = options.merge(payment_session_id: session_id(order), payment_method: payment_method)
+      post_order_session(payload)
+    end
+
+    # Submit or resend a Native OTP challenge for a pending payment.
+    #
+    # @param cf_payment_id [String]
+    # @param action [Symbol, String] `:submit_otp` or `:resend_otp`
+    # @param otp [String, Integer, nil] required when action is `:submit_otp`
+    # @return [Response]
+    # @example
+    #   client.payments.authenticate("3991872901", action: :submit_otp, otp: "111000")
+    def authenticate(cf_payment_id, action:, otp: nil)
+      name = action.to_s.upcase
+      raise ArgumentError, "action must be SUBMIT_OTP or RESEND_OTP" unless %w[SUBMIT_OTP RESEND_OTP].include?(name)
+      raise ArgumentError, "SUBMIT_OTP requires otp" if name == "SUBMIT_OTP" && otp.to_s.strip.empty?
+      raise ArgumentError, "RESEND_OTP does not take otp" if name == "RESEND_OTP" && !otp.nil?
+
+      body = { action: name, otp: otp&.to_s }.compact
+      @client.post("/orders/pay/authenticate/#{segment(cf_payment_id, "cf_payment_id")}", body)
     end
 
     # Capture or void a pre-authorised payment. `CAPTURE` requires an amount.
@@ -77,12 +113,8 @@ module CashfreePg
 
     private
 
-    def pay(payment_session_id, upi)
-      @client.post(
-        "/orders/sessions",
-        { payment_session_id: payment_session_id, payment_method: { upi: upi } },
-        skip_auth: true
-      )
+    def post_order_session(payload)
+      @client.post("/orders/sessions", payload, skip_auth: true)
     rescue PermissionError => e
       raise PermissionError.new(
         "#{e.message}. Order Pay from a server needs Cashfree S2S enabled on the account",

@@ -4,6 +4,19 @@ All notable changes to this project are documented in this file. The format is b
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- `CashfreePg::Client`: `params:` support on `get`, `skip_auth:` / `idempotency_key:` on `patch`, `put` and `delete` raw HTTP helpers, optional `adapter:` keyword for persistent HTTP connections, and `client.settlements`.
+- `CashfreePg::Payments#pay`: generic Order Pay on `POST /orders/sessions` for cards, netbanking, wallets, app, UPI, EMI, and paylater.
+- `CashfreePg::Payments#authenticate`: submit or resend OTP on `POST /orders/pay/authenticate/{cf_payment_id}` for Native OTP flows.
+- `CashfreePg::Settlements`: `for_order`, `list`, and `recon` endpoints for settlement tracking and reconciliation.
+
+### Changed
+
+- **Breaking:** `CashfreePg::Refunds#list` now returns `Array<CashfreePg::Response>` (matching `payments.list` and `payment_links.orders`) instead of a single `Response`.
+
 ## [0.1.1] - 2026-12-06
 
 ### Fixed
