@@ -22,15 +22,16 @@ RSpec.describe CashfreePg::Refunds do
     expect(response.refund_status).to eq("SUCCESS")
   end
 
-  it "fetches one refund and lists the API array unchanged" do
+  it "fetches one refund and lists refunds as Response objects" do
     stub_request(:get, sandbox_url("/orders/order_123/refunds/refund_00912"))
       .to_return(status: 200, body: fixture("refund"))
     stub_request(:get, sandbox_url("/orders/order_123/refunds")).to_return(status: 200, body: "[#{fixture("refund")}]")
 
     expect(client.refunds.fetch("order_123", "refund_00912").refund_id).to eq("refund_00912")
 
-    listed = client.refunds.list("order_123").to_h
+    listed = client.refunds.list("order_123")
     expect(listed).to be_an(Array)
+    expect(listed.first.refund_id).to eq("refund_00912")
     expect(listed.first["refund_amount"]).to eq(BigDecimal("10.10"))
   end
 

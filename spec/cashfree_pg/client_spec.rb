@@ -52,6 +52,16 @@ RSpec.describe CashfreePg::Client do
     expect(connection.options.timeout).to eq(15)
   end
 
+  it "accepts a custom Faraday adapter" do
+    stubs = Faraday::Adapter::Test::Stubs.new do |stub|
+      stub.get("/pg/orders/order_1") { [200, { "Content-Type" => "application/json" }, '{"order_id":"order_1"}'] }
+    end
+    custom_client = build_client(adapter: [:test, stubs])
+
+    expect(custom_client.orders.fetch("order_1").order_id).to eq("order_1")
+    stubs.verify_stubbed_calls
+  end
+
   it "keeps a separate connection on each client" do
     first = build_client
     second = build_client(client_id: "cf_other", client_secret: "other-secret-value")

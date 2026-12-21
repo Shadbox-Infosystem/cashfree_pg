@@ -54,6 +54,29 @@ RSpec.describe CashfreePg::Request do
         headers_of(req)["x-idempotency-key"] == "key_1"
       end).to have_been_made.once
     end
+
+    it "sends query params on GET and supports PUT, PATCH options, and DELETE" do
+      stub_request(:get, sandbox_url("/orders/x?status=PAID")).to_return(status: 200, body: "{}")
+      stub_request(:patch, sandbox_url("/orders/x")).to_return(status: 200, body: "{}")
+      stub_request(:put, sandbox_url("/orders/x")).to_return(status: 200, body: "{}")
+      stub_request(:delete, sandbox_url("/orders/x?force=true")).to_return(status: 200, body: "{}")
+
+      client.get("/orders/x", params: { status: "PAID", ignored: nil })
+      client.patch("/orders/x", { order_status: "TERMINATED" }, skip_auth: true, idempotency_key: "pat_1")
+      client.put("/orders/x", { order_amount: "12.00" }, idempotency_key: "put_1")
+      client.delete("/orders/x", params: { force: "true" }, idempotency_key: "del_1")
+
+      expect(a_request(:get, sandbox_url("/orders/x?status=PAID"))).to have_been_made.once
+      expect(a_request(:patch, sandbox_url("/orders/x")).with do |req|
+        !headers_of(req).key?("x-client-secret") && headers_of(req)["x-idempotency-key"] == "pat_1"
+      end).to have_been_made.once
+      expect(a_request(:put, sandbox_url("/orders/x")).with do |req|
+        req.body == '{"order_amount":12.00}' && headers_of(req)["x-idempotency-key"] == "put_1"
+      end).to have_been_made.once
+      expect(a_request(:delete, sandbox_url("/orders/x?force=true")).with do |req|
+        headers_of(req)["x-idempotency-key"] == "del_1"
+      end).to have_been_made.once
+    end
   end
 
   describe "errors" do
@@ -146,10 +169,16 @@ RSpec.describe CashfreePg::Request do
       expect { client.get("/orders/x") }.to raise_error(CashfreePg::APIError, /invalid JSON/)
     end
 
-    it "warns that a timed-out PATCH has an unknown outcome" do
+    it "warns that timed-out PATCH, PUT, and DELETE calls have an unknown outcome" do
       stub_request(:patch, sandbox_url("/orders/x")).to_raise(Net::ReadTimeout.new("read timeout"))
+      stub_request(:put, sandbox_url("/orders/x")).to_raise(Net::ReadTimeout.new("read timeout"))
+      stub_request(:delete, sandbox_url("/orders/x")).to_raise(Net::ReadTimeout.new("read timeout"))
 
       expect { client.patch("/orders/x", { order_status: "TERMINATED" }) }
+        .to raise_error(CashfreePg::TimeoutError, /fetch before retrying/)
+      expect { client.put("/orders/x", { order_status: "ACTIVE" }) }
+        .to raise_error(CashfreePg::TimeoutError, /fetch before retrying/)
+      expect { client.delete("/orders/x") }
         .to raise_error(CashfreePg::TimeoutError, /fetch before retrying/)
     end
 
@@ -162,10 +191,11 @@ RSpec.describe CashfreePg::Request do
     end
   end
 
-  it "rejects non-relative, protocol-relative, and traversal paths" do
+  it "rejects non-relative, protocol-relative, and traversal paths, and non-Hash params" do
     [nil, 123, "orders", "https://evil.test/orders", "//evil.test/orders",
      "/orders/../links", "/orders/%2e%2e/links"].each do |bad_path|
       expect { client.get(bad_path) }.to raise_error(ArgumentError, /relative path/)
     end
+    expect { client.get("/orders/x", params: "status=PAID") }.to raise_error(ArgumentError, /params/)
   end
 end

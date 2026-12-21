@@ -77,6 +77,56 @@ RSpec.describe CashfreePg::Payments do
     expect { client.payments.upi("  ", channel: :intent) }.to raise_error(ArgumentError, /payment_session_id/)
   end
 
+  it "starts a generic Order Pay call without the client secret and validates payment_method" do
+    stub_request(:post, sessions_url).to_return(status: 200, body: { cf_payment_id: "3991872901" }.to_json)
+
+    response = client.payments.pay(
+      order,
+      payment_method: { netbanking: { channel: "link", netbanking_bank_code: 3003 } },
+      transaction_expiry_time: "2026-12-31T10:20:12+05:30"
+    )
+
+    expect(response.cf_payment_id).to eq("3991872901")
+    expect(a_request(:post, sessions_url).with do |req|
+      headers = headers_of(req)
+      body = JSON.parse(req.body)
+      !headers.key?("x-client-secret") &&
+        body["payment_session_id"] == "session_test_abc" &&
+        body["transaction_expiry_time"] == "2026-12-31T10:20:12+05:30" &&
+        body.dig("payment_method", "netbanking", "netbanking_bank_code") == 3003
+    end).to have_been_made.once
+
+    expect { client.payments.pay(order, payment_method: {}) }.to raise_error(ArgumentError, /payment_method/)
+    expect { client.payments.pay(order, payment_method: "upi") }.to raise_error(ArgumentError, /payment_method/)
+  end
+
+  it "submits and resends OTP for Native OTP authentication and validates inputs" do
+    url = sandbox_url("/orders/pay/authenticate/3991872901")
+    stub_request(:post, url).to_return(
+      status: 200,
+      body: { action: "SUBMIT_OTP", authenticate_status: "SUCCESS" }.to_json
+    )
+
+    res = client.payments.authenticate("3991872901", action: :submit_otp, otp: 111_000)
+    expect(res.authenticate_status).to eq("SUCCESS")
+
+    client.payments.authenticate("3991872901", action: :resend_otp)
+
+    expect(a_request(:post, url).with { |req| req.body == '{"action":"SUBMIT_OTP","otp":"111000"}' })
+      .to have_been_made.once
+    expect(a_request(:post, url).with { |req| req.body == '{"action":"RESEND_OTP"}' })
+      .to have_been_made.once
+
+    expect { client.payments.authenticate("3991872901", action: :check) }
+      .to raise_error(ArgumentError, /SUBMIT_OTP or RESEND_OTP/)
+    expect { client.payments.authenticate("3991872901", action: :submit_otp, otp: " ") }
+      .to raise_error(ArgumentError, /otp/)
+    expect { client.payments.authenticate("3991872901", action: :resend_otp, otp: "111000") }
+      .to raise_error(ArgumentError, /RESEND_OTP/)
+    expect { client.payments.authenticate("399/bad", action: :resend_otp) }
+      .to raise_error(ArgumentError, /cf_payment_id/)
+  end
+
   it "explains S2S when Order Pay returns 403" do
     stub_request(:post, sessions_url).to_return(
       status: 403,
