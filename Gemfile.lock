@@ -121,7 +121,7 @@ DEPENDENCIES
   cashfree_pg!
   irb
   rake (~> 13.0)
-  rbs (~> 4.0)
+  rbs (~> 4.3)
   rspec (~> 3.13)
   rubocop (~> 1.92)
   simplecov (~> 1.3.3)
