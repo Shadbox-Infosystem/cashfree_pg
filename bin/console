@@ -12,7 +12,11 @@ if File.exist?(env_file)
     next if line.empty? || line.start_with?("#")
 
     key, value = line.split("=", 2)
-    ENV[key] ||= value.to_s if key && !key.empty?
+    next if key.nil? || key.empty?
+
+    cleaned = value.to_s.strip
+    cleaned = cleaned[1..-2] if cleaned.length >= 2 && %w[" '].include?(cleaned[0]) && cleaned[0] == cleaned[-1]
+    ENV[key.strip] ||= cleaned
   end
 end
 

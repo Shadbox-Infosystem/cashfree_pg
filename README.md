@@ -69,7 +69,7 @@ How one payment moves through your app, `cashfree_pg` and Cashfree:
 **1. Install.** Add the gem to your `Gemfile` and run `bundle install`:
 
 ```ruby
-gem "cashfree_pg", "~> 0.1.0"
+gem "cashfree_pg", "~> 0.2.0"
 ```
 
 **2. Create a client.** There is no global configuration: credentials live on the instance, one client per merchant account. The gem reads nothing from `ENV` itself.
@@ -300,6 +300,8 @@ end
 | Payment link lifecycle | Created, fetched, orders listed, cancelled |
 | Refund | Created on a paid order and fetched by `refund_id` (needs `CASHFREE_PAID_ORDER_ID`) |
 
+`payments.pay`, `payments.authenticate`, and `settlements` (`for_order`, `list`, `recon`) are currently covered by unit specs with WebMock only (no live sandbox specs yet).
+
 ```bash
 cp .env.example .env                  # sandbox credentials only
 set -a; source .env; set +a
@@ -330,7 +332,7 @@ bin/console                           # IRB with the gem loaded, sandbox only
 | 📋 | Stabilise the public API for v1.0 |
 | 📋 | Subscriptions and plans |
 
-Until v1.0, a minor release may include breaking changes, listed in the [changelog](https://github.com/Shadbox-Infosystem/cashfree_pg/blob/main/CHANGELOG.md). Pin with `~> 0.1.0` to get only patch updates. Missing something? [Open an issue](https://github.com/Shadbox-Infosystem/cashfree_pg/issues) before starting larger work.
+Until v1.0, a minor release may include breaking changes, listed in the [changelog](https://github.com/Shadbox-Infosystem/cashfree_pg/blob/main/CHANGELOG.md). Pin with `~> 0.2.0` to get only patch updates. Missing something? [Open an issue](https://github.com/Shadbox-Infosystem/cashfree_pg/issues) before starting larger work.
 
 ## 🤝 Contributing
 

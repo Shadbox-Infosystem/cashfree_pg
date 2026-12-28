@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require "bigdecimal"
 require "json"
 require "openssl"
 
@@ -93,9 +94,9 @@ module CashfreePg
     end
 
     def within_window?(timestamp)
+      return false unless timestamp.match?(/\A\d+\z/)
+
       (Time.now.to_f - (Integer(timestamp, 10) / 1000.0)).abs <= @tolerance
-    rescue ArgumentError
-      false
     end
 
     def present_header(name)
@@ -117,11 +118,14 @@ module CashfreePg
     end
 
     def build_event(version)
-      payload = JSON.parse(@raw_body, decimal_class: BigDecimal)
+      utf8 = @raw_body.b.force_encoding(Encoding::UTF_8)
+      raise SignatureVerificationError, "webhook body is not JSON" unless utf8.valid_encoding?
+
+      payload = JSON.parse(utf8, decimal_class: BigDecimal)
       raise SignatureVerificationError, "webhook body is not JSON" unless payload.is_a?(Hash)
 
       Event.new(type: payload["type"], time: payload["event_time"], data: payload["data"], version: version)
-    rescue JSON::ParserError
+    rescue JSON::ParserError, EncodingError
       raise SignatureVerificationError, "webhook body is not JSON"
     end
   end

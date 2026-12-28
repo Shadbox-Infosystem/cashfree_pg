@@ -45,11 +45,13 @@ RSpec.describe CashfreePg::PaymentLinks do
     expect(orders.first.order_status).to eq("PAID")
   end
 
-  it "lists link orders without a filter and rejects a non-array response" do
+  it "lists link orders without a filter, ignores blank status, and rejects a non-array response" do
     stub_request(:get, sandbox_url("/links/link_123/orders")).to_return(status: 200, body: "[]")
     stub_request(:get, sandbox_url("/links/link_9/orders")).to_return(status: 200, body: "{}")
 
     expect(client.payment_links.orders("link_123")).to eq([])
+    expect(client.payment_links.orders("link_123", status: "")).to eq([])
+    expect(client.payment_links.orders("link_123", status: "  ")).to eq([])
     expect { client.payment_links.orders("link_9") }.to raise_error(CashfreePg::APIError, /not an array/)
   end
 end

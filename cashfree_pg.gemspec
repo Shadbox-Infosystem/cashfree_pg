@@ -10,9 +10,9 @@ Gem::Specification.new do |spec|
 
   spec.summary = "Unofficial Ruby client for the Cashfree Payments API."
   spec.description = "An unofficial, thread-safe Ruby client for the Cashfree Payment Gateway API, supporting " \
-                     "orders, payments, pre-authorisation, UPI, refunds, payment links, and webhook " \
-                     "verification. Built with per-instance credentials, pinned API versioning, exact BigDecimal " \
-                     "money handling, typed errors, and secret redaction. Not affiliated with Cashfree Payments."
+                     "orders, payments, Order Pay, Native OTP, pre-authorisation, UPI, refunds, payment links, " \
+                     "settlements, and webhook verification. Built with per-instance credentials, pinned API " \
+                     "versioning, exact BigDecimal money, typed errors, and secret redaction. Unofficial."
   spec.homepage = "https://github.com/Shadbox-Infosystem/cashfree_pg"
   spec.license = "MIT"
   spec.required_ruby_version = ">= 3.3.0"

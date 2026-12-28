@@ -32,6 +32,8 @@ module CashfreePg
       text = id.to_s.strip
       raise ArgumentError, "#{name} is required" if text.empty?
       raise ArgumentError, "#{name} must not contain a slash" if text.include?("/")
+      raise ArgumentError, "#{name} must not contain control characters" if text.match?(/[\x00-\x1f\x7f]/)
+      raise ArgumentError, "#{name} must not be a relative path segment" if %w[. ..].include?(text)
 
       URI.encode_uri_component(text)
     end

@@ -4,6 +4,29 @@ All notable changes to this project are documented in this file. The format is b
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and this project adheres to
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Security
+
+- `CashfreePg::Request`: redact `client_secret` from `Error#code` and `Error#type` attributes (not only `Error#message`), reject control characters and percent-encoded / mixed traversal variants (`.%2e`, `%2e.`, `%252e%252e`, `%2f`, `%5c`), and validate `idempotency_key` and `body`.
+- `CashfreePg::Client`: strip and freeze `client_id`, `client_secret`, and `api_version` so external mutation cannot break secret redaction; mark `client_secret` `@api private`; add redacted `as_json`; reject custom `base_url` with userinfo, query, or fragment; reject `Complex` timeouts.
+- `CashfreePg::Resource`: reject control characters and `.` / `..` path segments explicitly in `segment`.
+- `CashfreePg::Webhook`: require strictly digits (`/\A\d+\z/`) for timestamp window checks and map `EncodingError` during JSON parsing to `SignatureVerificationError`.
+- `CashfreePg::Payments`: drop reserved string keys (`channel`, `upi_id`, `payment_session_id`, `payment_method`) in `upi` and `pay` to prevent duplicate JSON keys.
+- `CashfreePg::Response`: redact raw response values from `inspect` / `to_s` to avoid leaking customer PII into logs.
+
+### Fixed
+
+- `CashfreePg::Response`: preserve integer array indices in `dig` and return a deep copy from `to_h`.
+- `CashfreePg::Client`: eagerly initialize API resource objects in `initialize` for strict thread safety and frozen-client compatibility.
+- `CashfreePg::Money`: normalize negative zero to `0.00` and format `unit_price` and `subtotal` keys as two-decimal JSON numbers.
+- `CashfreePg::PaymentLinks#orders`: omit `status` query parameter when blank or whitespace-only.
+- `CashfreePg::Payments#authenticate`: trim surrounding whitespace from `otp`.
+- `CashfreePg::Request` and `CashfreePg::Webhook`: add missing standalone `require`s (`timeout`, `uri`, `bigdecimal`).
+- `bin/console`: strip matching surrounding quotes when loading `.env` values.
+- `sig/cashfree_pg.rbs`: allow `nil` for `adapter:` and `String | Integer` for `cf_payment_id` on `Payments#fetch` and `Payments#authenticate`.
+- `README.md` and `cashfree_pg.gemspec`: update install/pin constraint from `~> 0.1.0` to `~> 0.2.0` and document `v0.2.0` features.
+
 ## [0.2.0] - 2026-12-21
 
 ### Added

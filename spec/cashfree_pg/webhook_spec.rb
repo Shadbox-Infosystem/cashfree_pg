@@ -72,9 +72,12 @@ RSpec.describe CashfreePg::Webhook do
     expect(event.type).to eq("PAYMENT_SUCCESS_WEBHOOK")
   end
 
-  it "rejects non-numeric timestamps and out-of-window future timestamps when tolerance is set" do
-    expect { event_for(headers: headers_for(body, stamp: "not-a-number"), tolerance: 300) }
-      .to raise_error(CashfreePg::SignatureVerificationError, /window/)
+  it "rejects non-numeric, signed, underscore, and out-of-window timestamps when tolerance is set" do
+    now_ms = (Time.now.to_f * 1000).to_i
+    ["not-a-number", "+#{now_ms}", now_ms.to_s.sub(/(\d{3})\z/, '_\1')].each do |bad_stamp|
+      expect { event_for(headers: headers_for(body, stamp: bad_stamp), tolerance: 300) }
+        .to raise_error(CashfreePg::SignatureVerificationError, /window/)
+    end
 
     future_ok = ((Time.now.to_f + 100) * 1000).to_i.to_s
     future_far = ((Time.now.to_f + 600) * 1000).to_i.to_s
@@ -82,6 +85,13 @@ RSpec.describe CashfreePg::Webhook do
       .to eq("PAYMENT_SUCCESS_WEBHOOK")
     expect { event_for(headers: headers_for(body, stamp: future_far), tolerance: 300) }
       .to raise_error(CashfreePg::SignatureVerificationError, /window/)
+  end
+
+  it "rejects a signed body with invalid UTF-8 bytes as non-JSON" do
+    bad_utf8 = (+"{\"a\":\"\xFF\"}").force_encoding(Encoding::BINARY)
+
+    expect { event_for(bad_utf8, headers: headers_for(bad_utf8)) }
+      .to raise_error(CashfreePg::SignatureVerificationError, /not JSON/)
   end
 
   it "rejects an invalid tolerance value" do

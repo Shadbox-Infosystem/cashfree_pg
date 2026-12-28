@@ -52,7 +52,7 @@ module CashfreePg
       raise ArgumentError, "collect requires upi_id" if cashfree_channel == "collect" && upi_id.nil?
 
       check_vpa!(upi_id) if upi_id
-      upi = options.merge({ channel: cashfree_channel, upi_id: upi_id }.compact)
+      upi = strip_keys(options, %w[channel upi_id]).merge({ channel: cashfree_channel, upi_id: upi_id }.compact)
       pay(order, payment_method: { upi: upi })
     end
 
@@ -70,7 +70,8 @@ module CashfreePg
         raise ArgumentError, "payment_method must be a non-empty Hash"
       end
 
-      payload = options.merge(payment_session_id: session_id(order), payment_method: payment_method)
+      payload = strip_keys(options, %w[payment_session_id payment_method])
+                .merge(payment_session_id: session_id(order), payment_method: payment_method)
       post_order_session(payload)
     end
 
@@ -84,11 +85,10 @@ module CashfreePg
     #   client.payments.authenticate("3991872901", action: :submit_otp, otp: "111000")
     def authenticate(cf_payment_id, action:, otp: nil)
       name = action.to_s.upcase
-      raise ArgumentError, "action must be SUBMIT_OTP or RESEND_OTP" unless %w[SUBMIT_OTP RESEND_OTP].include?(name)
-      raise ArgumentError, "SUBMIT_OTP requires otp" if name == "SUBMIT_OTP" && otp.to_s.strip.empty?
-      raise ArgumentError, "RESEND_OTP does not take otp" if name == "RESEND_OTP" && !otp.nil?
+      otp_value = otp&.to_s&.strip
+      validate_otp!(name, otp, otp_value)
 
-      body = { action: name, otp: otp&.to_s }.compact
+      body = { action: name, otp: otp_value }.compact
       @client.post("/orders/pay/authenticate/#{segment(cf_payment_id, "cf_payment_id")}", body)
     end
 
@@ -142,6 +142,16 @@ module CashfreePg
       raise ArgumentError, "payment_session_id is required" if id.nil? || id.to_s.strip.empty?
 
       id
+    end
+
+    def validate_otp!(name, otp, otp_value)
+      raise ArgumentError, "action must be SUBMIT_OTP or RESEND_OTP" unless %w[SUBMIT_OTP RESEND_OTP].include?(name)
+      raise ArgumentError, "SUBMIT_OTP requires otp" if name == "SUBMIT_OTP" && otp_value.to_s.empty?
+      raise ArgumentError, "RESEND_OTP does not take otp" if name == "RESEND_OTP" && !otp.nil?
+    end
+
+    def strip_keys(hash, reserved)
+      hash.reject { |key, _| reserved.include?(key.to_s) }
     end
 
     def check_vpa!(upi_id)

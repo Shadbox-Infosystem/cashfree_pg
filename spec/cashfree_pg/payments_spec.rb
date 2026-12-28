@@ -58,10 +58,17 @@ RSpec.describe CashfreePg::Payments do
     expect(upi_sent.dig("payment_method", "upi", "channel")).to eq("podQrCode")
   end
 
-  it "sends a collect VPA and passes other UPI options through" do
+  it "sends a collect VPA, drops reserved string/symbol option keys, and passes other UPI options" do
     stub_request(:post, sessions_url).to_return(status: 200, body: "{}")
 
-    client.payments.upi(order, channel: :collect, upi_id: "testsuccess@gocash", upi_expiry_minutes: 10)
+    client.payments.upi(
+      order,
+      channel: :collect,
+      upi_id: "testsuccess@gocash",
+      upi_expiry_minutes: 10,
+      "channel" => "evil",
+      "upi_id" => "evil@bank"
+    )
 
     expect(upi_sent.dig("payment_method", "upi"))
       .to eq("channel" => "collect", "upi_id" => "testsuccess@gocash", "upi_expiry_minutes" => 10)
@@ -83,7 +90,9 @@ RSpec.describe CashfreePg::Payments do
     response = client.payments.pay(
       order,
       payment_method: { netbanking: { channel: "link", netbanking_bank_code: 3003 } },
-      transaction_expiry_time: "2026-12-31T10:20:12+05:30"
+      transaction_expiry_time: "2026-12-31T10:20:12+05:30",
+      "payment_session_id" => "evil_session",
+      "payment_method" => { "card" => {} }
     )
 
     expect(response.cf_payment_id).to eq("3991872901")
@@ -93,6 +102,7 @@ RSpec.describe CashfreePg::Payments do
       !headers.key?("x-client-secret") &&
         body["payment_session_id"] == "session_test_abc" &&
         body["transaction_expiry_time"] == "2026-12-31T10:20:12+05:30" &&
+        body["payment_method"].keys == ["netbanking"] &&
         body.dig("payment_method", "netbanking", "netbanking_bank_code") == 3003
     end).to have_been_made.once
 
@@ -107,7 +117,7 @@ RSpec.describe CashfreePg::Payments do
       body: { action: "SUBMIT_OTP", authenticate_status: "SUCCESS" }.to_json
     )
 
-    res = client.payments.authenticate("3991872901", action: :submit_otp, otp: 111_000)
+    res = client.payments.authenticate("3991872901", action: :submit_otp, otp: " 111000 ")
     expect(res.authenticate_status).to eq("SUCCESS")
 
     client.payments.authenticate("3991872901", action: :resend_otp)

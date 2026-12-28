@@ -3,13 +3,24 @@
 require "pp"
 
 RSpec.describe CashfreePg::Client do
-  it "hides the secret in inspect, to_s, and pp" do
+  it "hides the secret in inspect, to_s, pp, and as_json" do
     client = build_client
 
     expect(client.inspect).to include("client_secret=[FILTERED]")
     expect(client.inspect).not_to include(ClientHelper::SECRET)
     expect(client.to_s).not_to include(ClientHelper::SECRET)
     expect(PP.pp(client, +"")).not_to include(ClientHelper::SECRET)
+    expect(client.as_json).to include("client_secret" => "[FILTERED]")
+    expect(client.as_json.to_s).not_to include(ClientHelper::SECRET)
+  end
+
+  it "strips and freezes credentials so external mutation cannot break redaction" do
+    raw_secret = "  #{ClientHelper::SECRET}\n"
+    client = build_client(client_secret: raw_secret)
+    raw_secret.replace("mutated")
+
+    expect(client.client_secret).to eq(ClientHelper::SECRET)
+    expect(client.client_secret).to be_frozen
   end
 
   it "uses the sandbox and production hosts" do
@@ -36,13 +47,25 @@ RSpec.describe CashfreePg::Client do
   end
 
   it "rejects invalid custom base URLs and timeouts" do
-    expect { build_client(base_url: "https://", allow_custom_base_url: true) }
-      .to raise_error(ArgumentError, /https/)
-    expect { build_client(base_url: 123, allow_custom_base_url: true) }
-      .to raise_error(ArgumentError, /https/)
+    ["https://", 123, "https://user:pass@example.test/pg",
+     "https://example.test/pg?a=1", "https://example.test/pg#frag"].each do |bad_url|
+      expect { build_client(base_url: bad_url, allow_custom_base_url: true) }
+        .to raise_error(ArgumentError, /https/)
+    end
     expect { build_client(open_timeout: 0) }.to raise_error(ArgumentError, /open_timeout/)
+    expect { build_client(open_timeout: Complex(1, 0)) }.to raise_error(ArgumentError, /open_timeout/)
     expect { build_client(read_timeout: -5) }.to raise_error(ArgumentError, /read_timeout/)
     expect { build_client(read_timeout: "10") }.to raise_error(ArgumentError, /read_timeout/)
+  end
+
+  it "eagerly initializes resources so a frozen client works" do
+    client = build_client.freeze
+
+    expect(client.orders).to be_a(CashfreePg::Orders)
+    expect(client.payments).to be_a(CashfreePg::Payments)
+    expect(client.refunds).to be_a(CashfreePg::Refunds)
+    expect(client.payment_links).to be_a(CashfreePg::PaymentLinks)
+    expect(client.settlements).to be_a(CashfreePg::Settlements)
   end
 
   it "configures open and read timeouts on the connection" do
