@@ -28,6 +28,7 @@ module CashfreePg
     # @return [String]
     attr_reader :client_id
 
+    # @api private
     # @return [String]
     attr_reader :client_secret
 
@@ -40,6 +41,28 @@ module CashfreePg
     # @return [String]
     attr_reader :base_url
 
+    # @!attribute [r] orders
+    #   @return [Orders]
+    #   @example
+    #     client.orders.create(order_amount: "10.10", order_currency: "INR")
+    # @!attribute [r] payments
+    #   @return [Payments]
+    #   @example
+    #     client.payments.upi(order, channel: :intent)
+    # @!attribute [r] refunds
+    #   @return [Refunds]
+    #   @example
+    #     client.refunds.create("order_123", refund_amount: "10.10", refund_id: "refund_00912")
+    # @!attribute [r] payment_links
+    #   @return [PaymentLinks]
+    #   @example
+    #     client.payment_links.fetch("link_123")
+    # @!attribute [r] settlements
+    #   @return [Settlements]
+    #   @example
+    #     client.settlements.for_order("order_123")
+    attr_reader :refunds, :payment_links, :orders, :payments, :settlements
+
     # @param client_id [String]
     # @param client_secret [String]
     # @param environment [Symbol] `:sandbox` or `:production`
@@ -48,7 +71,7 @@ module CashfreePg
     # @param read_timeout [Numeric]
     # @param base_url [String, nil] test-only override; must be https
     # @param allow_custom_base_url [Boolean]
-    # @param adapter [Symbol, Array] Faraday adapter (e.g. `:net_http_persistent`)
+    # @param adapter [Symbol, Array, nil] Faraday adapter (e.g. `:net_http_persistent`)
     def initialize(client_id:, client_secret:, environment: :sandbox, api_version: DEFAULT_API_VERSION,
                    open_timeout: 30, read_timeout: 60, base_url: nil, allow_custom_base_url: false,
                    adapter: Faraday.default_adapter)
@@ -62,6 +85,7 @@ module CashfreePg
       @connection = build_connection(positive_timeout(open_timeout, "open_timeout"),
                                      positive_timeout(read_timeout, "read_timeout"),
                                      adapter || Faraday.default_adapter)
+      init_resources
     end
 
     # @param path [String] absolute path on the Cashfree host, such as `/orders`
@@ -114,45 +138,22 @@ module CashfreePg
       call(:delete, path, params: params, skip_auth: skip_auth, idempotency_key: idempotency_key)
     end
 
-    # @return [Refunds]
-    # @example
-    #   client.refunds.create("order_123", refund_amount: "10.10", refund_id: "refund_00912")
-    def refunds
-      @refunds ||= Refunds.new(self)
-    end
-
-    # @return [PaymentLinks]
-    # @example
-    #   client.payment_links.fetch("link_123")
-    def payment_links
-      @payment_links ||= PaymentLinks.new(self)
-    end
-
-    # @return [Orders]
-    # @example
-    #   client.orders.create(order_amount: "10.10", order_currency: "INR")
-    def orders
-      @orders ||= Orders.new(self)
-    end
-
-    # @return [Payments]
-    # @example
-    #   client.payments.upi(order, channel: :intent)
-    def payments
-      @payments ||= Payments.new(self)
-    end
-
-    # @return [Settlements]
-    # @example
-    #   client.settlements.for_order("order_123")
-    def settlements
-      @settlements ||= Settlements.new(self)
-    end
-
     # @api private
     # @return [Hash{String => String}]
     def default_headers(skip_auth: false)
       skip_auth ? @public_headers : @auth_headers
+    end
+
+    # Keeps the secret redacted during ActiveSupport/JSON serialization.
+    #
+    # @return [Hash{String => Object}]
+    def as_json(*)
+      {
+        "environment" => environment.to_s,
+        "api_version" => api_version,
+        "client_id" => client_id,
+        "client_secret" => "[FILTERED]"
+      }
     end
 
     # `pp` uses this too, so the secret stays hidden there as well.
@@ -166,15 +167,23 @@ module CashfreePg
 
     private
 
+    def init_resources
+      @orders = Orders.new(self)
+      @payments = Payments.new(self)
+      @refunds = Refunds.new(self)
+      @payment_links = PaymentLinks.new(self)
+      @settlements = Settlements.new(self)
+    end
+
     def call(method, path, **)
       Request.new(self, @connection).perform(method, path, **)
     end
 
     def required_string(value, name)
-      string = value.to_s
-      raise ArgumentError, "#{name} is required" if string.strip.empty?
+      string = value.to_s.strip
+      raise ArgumentError, "#{name} is required" if string.empty?
 
-      string
+      string.freeze
     end
 
     def resolve_base_url(custom, allowed)
@@ -190,13 +199,14 @@ module CashfreePg
       return false unless value.is_a?(String)
 
       uri = URI.parse(value)
-      uri.is_a?(URI::HTTPS) && !uri.host.to_s.empty?
+      uri.is_a?(URI::HTTPS) && !uri.host.to_s.empty? &&
+        uri.userinfo.nil? && uri.query.nil? && uri.fragment.nil?
     rescue URI::InvalidURIError
       false
     end
 
     def positive_timeout(value, name)
-      return value if value.is_a?(Numeric) && value.finite? && value.positive?
+      return value if value.is_a?(Numeric) && !value.is_a?(Complex) && value.finite? && value.positive?
 
       raise ArgumentError, "#{name} must be a positive number"
     end

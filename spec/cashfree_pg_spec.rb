@@ -14,4 +14,16 @@ RSpec.describe CashfreePg do
     expect(status).to be_success
     expect(stderr).to be_empty
   end
+
+  it "loads webhook and request files standalone without missing requires" do
+    lib = File.expand_path("../lib", __dir__)
+    script = 'require "cashfree_pg/errors"; require "cashfree_pg/webhook"; ' \
+             'require "cashfree_pg/request"; ' \
+             'abort("missing") unless [BigDecimal, Timeout::Error, URI].all?'
+
+    _stdout, stderr, status = Open3.capture3(RbConfig.ruby, "-w", "-I", lib, "-e", script)
+
+    expect(status).to be_success
+    expect(stderr).to be_empty
+  end
 end

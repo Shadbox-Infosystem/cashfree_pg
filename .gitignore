@@ -1,4 +1,6 @@
 /.bundle/
+/vendor/
+/.vscode/
 /.yardoc
 /_yardoc/
 /coverage/
