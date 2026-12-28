@@ -12,7 +12,7 @@ module CashfreePg
   # @api private
   module Money
     # Matches payload keys whose values must be serialized as two-decimal JSON numbers.
-    AMOUNT_KEY = /(?:\A|_)amount\z/
+    AMOUNT_KEY = /(?:\A|_)(?:amount|unit_price|subtotal)\z/
 
     module_function
 
@@ -49,8 +49,9 @@ module CashfreePg
     # @param decimal [BigDecimal] already rounded to two places
     # @return [String] unquoted JSON number with two decimal places
     def format_number(decimal)
-      whole, fraction = decimal.to_s("F").split(".", 2)
-      "#{whole}.#{fraction.ljust(2, "0")}"
+      normalized = decimal.zero? ? BigDecimal(0) : decimal
+      whole, fraction = normalized.to_s("F").split(".", 2)
+      "#{whole}.#{fraction.to_s.ljust(2, "0")}"
     end
 
     def number_for(value)

@@ -1,9 +1,43 @@
 # frozen_string_literal: true
 
+require "faraday"
 require "json"
 require "securerandom"
+require "timeout"
+require "uri"
 
 module CashfreePg
+  # Validates relative PG paths, blocking control characters and traversal variants.
+  #
+  # @api private
+  module PathGuard
+    module_function
+
+    def valid?(path)
+      path.is_a?(String) && path.start_with?("/") && !path.start_with?("//") &&
+        !path.match?(/[\x00-\x1f\x7f]/) && !traversal?(path)
+    end
+
+    def traversal?(path)
+      raw = path.split(/[?#]/, 2).first.to_s
+      [raw, decode_twice(raw)].any? { |item| item.split(%r{[/\\]}).include?("..") }
+    end
+
+    def decode_twice(value)
+      current = value
+      2.times do
+        decoded = URI.decode_uri_component(current)
+        break if decoded == current
+
+        current = decoded
+      end
+      current
+    rescue ArgumentError
+      value
+    end
+  end
+  private_constant :PathGuard
+
   # One HTTPS call. No retries and no logging.
   #
   # @api private
@@ -42,9 +76,7 @@ module CashfreePg
     # @param idempotency_key [String, nil]
     # @return [Response]
     def perform(method, path, body: nil, params: nil, skip_auth: false, idempotency_key: nil)
-      validate_path!(path)
-      raise ArgumentError, "params must be a Hash" if params && !params.is_a?(Hash)
-
+      validate_inputs!(path, body, params, idempotency_key)
       @method = method
       @request_id = SecureRandom.uuid
       handle(dispatch(request_path(path), body, params, request_headers(skip_auth, idempotency_key)))
@@ -102,8 +134,8 @@ module CashfreePg
       raise klass.new(
         error_message(response.status, payload, request_id),
         status: response.status,
-        code: payload["code"]&.to_s,
-        type: payload["type"]&.to_s,
+        code: redact_or_nil(payload["code"]),
+        type: redact_or_nil(payload["type"]),
         request_id: request_id,
         raw_body: response.body.to_s
       )
@@ -121,6 +153,10 @@ module CashfreePg
 
     def redact(value)
       value.to_s.gsub(@client.client_secret, "[FILTERED]")
+    end
+
+    def redact_or_nil(value)
+      value.nil? ? nil : redact(value)
     end
 
     # An empty body is `{}`. Invalid JSON is nil.
@@ -144,19 +180,25 @@ module CashfreePg
       path.delete_prefix("/")
     end
 
+    def validate_inputs!(path, body, params, idempotency_key)
+      validate_path!(path)
+      raise ArgumentError, "body must be a Hash" if !body.nil? && !body.is_a?(Hash)
+      raise ArgumentError, "params must be a Hash" if params && !params.is_a?(Hash)
+
+      validate_idempotency_key!(idempotency_key)
+    end
+
+    def validate_idempotency_key!(key)
+      return if key.nil?
+      return if key.is_a?(String) && !key.strip.empty?
+
+      raise ArgumentError, "idempotency_key must be a non-empty String"
+    end
+
     def validate_path!(path)
-      return if valid_relative_path?(path)
+      return if PathGuard.valid?(path)
 
       raise ArgumentError, "path must be a relative path starting with /"
-    end
-
-    def valid_relative_path?(path)
-      path.is_a?(String) && path.start_with?("/") && !path.start_with?("//") && !path_traversal?(path)
-    end
-
-    def path_traversal?(path)
-      path_only = path.split("?", 2).first.to_s
-      path_only.split("/").any? { |segment| segment == ".." || segment.casecmp?("%2e%2e") }
     end
   end
 end

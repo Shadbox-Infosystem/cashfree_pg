@@ -125,6 +125,9 @@ RSpec.describe CashfreePg::Request do
       expect { client.get("/orders/x") }.to raise_error(CashfreePg::InvalidRequestError) { |error|
         expect(error.message).to include("[FILTERED]")
         expect(error.message).not_to include(ClientHelper::SECRET)
+        expect(error.code).to eq("bad_[FILTERED]")
+        expect(error.type).to eq("type_[FILTERED]")
+        expect(error.inspect).not_to include(ClientHelper::SECRET)
       }
     end
 
@@ -191,11 +194,18 @@ RSpec.describe CashfreePg::Request do
     end
   end
 
-  it "rejects non-relative, protocol-relative, and traversal paths, and non-Hash params" do
+  it "rejects non-relative, protocol-relative, control-char, and traversal paths, and bad inputs" do
     [nil, 123, "orders", "https://evil.test/orders", "//evil.test/orders",
-     "/orders/../links", "/orders/%2e%2e/links"].each do |bad_path|
+     "/orders/../links", "/orders/%2e%2e/links", "/orders/.%2e/links", "/orders/%2e./links",
+     "/orders/%252e%252e/links", "/orders/a%2f..%2flinks", "/orders/a\\..\\links",
+     "/orders/..#fragment", "/orders/x\r\nEvil: 1"].each do |bad_path|
       expect { client.get(bad_path) }.to raise_error(ArgumentError, /relative path/)
     end
     expect { client.get("/orders/x", params: "status=PAID") }.to raise_error(ArgumentError, /params/)
+    expect { client.post("/orders", "raw-string") }.to raise_error(ArgumentError, /body must be a Hash/)
+    expect { client.post("/orders", {}, idempotency_key: "  ") }
+      .to raise_error(ArgumentError, /idempotency_key/)
+    expect { client.post("/orders", {}, idempotency_key: 123) }
+      .to raise_error(ArgumentError, /idempotency_key/)
   end
 end

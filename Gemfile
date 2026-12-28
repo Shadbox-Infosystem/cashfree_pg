@@ -13,7 +13,7 @@ group :development, :test do
   gem "rbs", "~> 4.0", require: false
   gem "rspec", "~> 3.13"
   gem "rubocop", "~> 1.92", require: false
-  gem "simplecov", "~> 1.3", require: false
+  gem "simplecov", "~> 1.3.3", require: false # 1.4+ requires Ruby >= 3.4
   gem "webmock", "~> 4.4"
   gem "yard", "~> 0.9", require: false
 end

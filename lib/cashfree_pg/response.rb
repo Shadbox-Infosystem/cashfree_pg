@@ -26,16 +26,25 @@ module CashfreePg
       body[key.to_s]
     end
 
-    # @param keys [Array<String, Symbol>]
+    # @param keys [Array<String, Symbol, Integer>]
     # @return [Object, nil]
     def dig(*keys)
-      body.dig(*keys.map(&:to_s))
+      body.dig(*keys.map { |key| key.is_a?(Symbol) ? key.to_s : key })
     end
 
     # @return [Hash, Array]
     def to_h
-      @data.is_a?(Hash) ? @data.dup : @data
+      deep_dup(@data)
     end
+
+    # Avoids dumping raw response values (such as customer PII) into logs.
+    #
+    # @return [String]
+    def inspect
+      shape = @data.is_a?(Array) ? "size=#{@data.size}" : "keys=#{body.keys.inspect}"
+      "#<#{self.class.name} status=#{status.inspect} request_id=#{request_id.inspect} #{shape}>"
+    end
+    alias to_s inspect
 
     # @param name [Symbol]
     # @return [Object]
@@ -64,6 +73,14 @@ module CashfreePg
     # @return [Hash]
     def body
       @data.is_a?(Hash) ? @data : {}
+    end
+
+    def deep_dup(value)
+      case value
+      when Hash then value.transform_values { |item| deep_dup(item) }
+      when Array then value.map { |item| deep_dup(item) }
+      else value
+      end
     end
   end
 end

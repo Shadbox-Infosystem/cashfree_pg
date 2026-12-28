@@ -29,10 +29,34 @@ RSpec.describe CashfreePg::Response do
     expect(with_private["format"]).to eq("json")
   end
 
-  it "exposes array data via to_h without raising on hash accessors" do
+  it "supports integer array indices in dig and deep-dups to_h" do
+    nested = described_class.new(
+      { "data" => [{ "settlement_amount" => BigDecimal("9.80") }] },
+      status: 200,
+      request_id: "req_4"
+    )
+
+    expect(nested.dig(:data, 0, :settlement_amount)).to eq(BigDecimal("9.80"))
+    copy = nested.to_h
+    copy["data"].first["settlement_amount"] = BigDecimal("0")
+    expect(nested.dig(:data, 0, :settlement_amount)).to eq(BigDecimal("9.80"))
+  end
+
+  it "redacts raw field values in inspect and to_s" do
+    pii = described_class.new({ "customer_phone" => "9999999999" }, status: 200, request_id: "req_5")
+
+    expect(pii.inspect).to include("status=200", 'request_id="req_5"', 'keys=["customer_phone"]')
+    expect(pii.inspect).not_to include("9999999999")
+    expect(pii.to_s).not_to include("9999999999")
+  end
+
+  it "exposes array data via a duped to_h without raising on hash accessors" do
     array_response = described_class.new([{ "refund_id" => "ref_1" }], status: 200, request_id: "req_3")
+    duped = array_response.to_h
+    duped.first["refund_id"] = "tampered"
 
     expect(array_response.to_h).to eq([{ "refund_id" => "ref_1" }])
+    expect(array_response.inspect).to include("size=1")
     expect(array_response["refund_id"]).to be_nil
     expect(array_response.dig("order", "refund_id")).to be_nil
     expect(array_response).not_to respond_to(:refund_id)
